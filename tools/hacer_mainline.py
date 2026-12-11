@@ -12,5 +12,6 @@ for r in rows:
      'c':r['col'],'k':r['toy'],
      'n':r['name'],'cp':r['page'] or '','co':'','w':'','x':r['extra'],'b':[],
      'u':W+urllib.parse.quote((r['page'] or '').replace(' ','_')) if r['page'] else '','ip':(t or {}).get('pg') or '','th':(t or {}).get('th') or '','ct':'','cip':''})
+    if r.get('h'):out[-1]['h']=r['h']
 json.dump({'meta':{'fuente':'Hot Wheels Wiki (List of YYYY Hot Wheels)','licencia_textos':'CC BY-SA 3.0','n':len(out)},'items':out},open(sys.argv[3],'w'),ensure_ascii=False,separators=(',',':'))
 print(len(out),'autos mainline')
