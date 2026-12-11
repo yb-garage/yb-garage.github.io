@@ -28,6 +28,7 @@ RX=[('spiderman',r'spider|venom|green goblin|doc ock|mysterio|vulture|miles mora
 def classify(txt):
     for k,r in RX:
         if re.search(r,txt,re.I): return k
+META={'Formula One 10-Pack':{'year':'2026','toy':'JMM24','country':'Tailandia'}}
 FORCE={'Hype Hauler':'dc','Track Fleet':'trackfleet','Track Stars Haulers':'trackfleet'}
 SINGLE={'Hype Hauler','Ultra Magnus','Optimus Prime (Track Fleet)','Optimus Prime (Mattel Creations)'}
 MULTI=r'Pop Culture|Replica Entertainment|Retro Entertainment|Hot Wheels Entertainment'
@@ -67,7 +68,7 @@ for page in sorted(pages):
                 t=ptheme
                 if page=='Marvel Character Cars' and classify(name)=='spiderman': t='spiderman'
             ys=re.search(r'(20\d\d|19\d\d)',sec)
-            year=clean(g(r,'Year')) or (ys.group(1) if ys else pyear) or ''
+            year=clean(g(r,'Year')) or (ys.group(1) if ys else pyear) or META.get(page,{}).get('year','')
             if casting_pg and year and int(year[:4])<2024: continue
             loose=files(g(r,'Photo Loose','Photo 1','Photo - Car','Photo'))
             card=files(g(r,'Photo Carded','Photo 2','Photo - Card','Photo Boxed','Photo Set'))
@@ -76,7 +77,7 @@ for page in sorted(pages):
             allf=NA(files(' '.join(r.values())))
             img=(loose or allf or [None])[0];cimg=(card or [None])[0]
             if cimg==img: cimg=None
-            toy=clean(g(r,'Toy #'));color=clean(g(r,'Body Color','Color'))
+            toy=clean(g(r,'Toy #')) or META.get(page,{}).get('toy','');color=clean(g(r,'Body Color','Color'))
             if page=='Hype Hauler' and 'DC' not in g(r,'Tampo'): continue
             key=(page,sec,toy,name,color)
             k2=(t,toy,name) if toy and '/' not in toy and len(toy)<8 else None
