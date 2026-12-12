@@ -28,3 +28,15 @@ print(f'MAINLINE: {len(new)} autos (antes {len(old)}); nuevos {len(ni-oi)}; desa
 if len(new)<len(old)*0.98: sys.exit('El mainline bajó más de un 2 %: no publico')
 P
 cp "$T/mainline.json" garage64/mainline.json
+# Matchbox básico por año (Matchbox Wiki «List of YYYY Matchbox»)
+python3 tools/fetch_lists_mb.py "$T/rawmb"
+python3 tools/parse_ml_mb.py "$T/rawmb" "$T/rows_mb.json"
+python3 tools/thumbs_ml.py "$T/rows_mb.json" "$T/thumbs_mb.json" matchbox.fandom.com
+python3 tools/hacer_mainline_mb.py "$T/rows_mb.json" "$T/thumbs_mb.json" "$T/matchbox.json"
+python3 - "$T/matchbox.json" garage64/matchbox.json <<'P'
+import json,sys,os
+new=json.load(open(sys.argv[1]))['items'];old=json.load(open(sys.argv[2]))['items'] if os.path.exists(sys.argv[2]) else []
+print(f'MATCHBOX: {len(new)} autos (antes {len(old)})')
+if len(new)<len(old)*0.98: sys.exit('El Matchbox básico bajó más de un 2 %: no publico')
+P
+cp "$T/matchbox.json" garage64/matchbox.json
