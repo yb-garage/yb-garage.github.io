@@ -276,7 +276,7 @@ function useInventario(){
   runSync();
   const vis=()=>{if(document.visibilityState==='visible')runSync()};
   document.addEventListener('visibilitychange',vis);window.addEventListener('online',runSync);
-  const iv=setInterval(()=>{if(document.visibilityState==='visible')runSync()},30000);
+  const iv=setInterval(()=>{if(document.visibilityState==='visible')runSync()},15000);
   const st=e=>{if(e.key===LS)setMovs(leer())};window.addEventListener('storage',st);
   return ()=>{document.removeEventListener('visibilitychange',vis);window.removeEventListener('online',runSync);clearInterval(iv);window.removeEventListener('storage',st)}},[]);
  function agregar(m){const mov=Object.assign({id:uid(),t:new Date().toISOString(),eq:equipo},m);const a=leer().concat([mov]);escribir(a);setMovs(a);pronto();return mov}
