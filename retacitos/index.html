@@ -201,7 +201,7 @@ const totalItems=items=>items.reduce((t,i)=>t+(i.pu!=null?i.pu*i.c:0),0);
 const sinPrecio=items=>items.some(i=>i.pu==null);
 
 /* ---------- Movimientos: el inventario sale de sumarlos ---------- */
-const LS='retacitos.movimientos.v1', LS_GH='retacitos.github.v1', LS_DEV='retacitos.equipo.v1';
+const LS_BASE='retacitos.base.v1',LS='retacitos.movimientos.v1', LS_GH='retacitos.github.v1', LS_DEV='retacitos.equipo.v1';
 const uid=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
 const equipo=(()=>{let d=localStorage.getItem(LS_DEV);if(!d){d=/Mobi|Android|iPhone/.test(navigator.userAgent)?'celular':'computadora';localStorage.setItem(LS_DEV,d)}return d})();
 const leer=()=>{try{const a=JSON.parse(localStorage.getItem(LS)||'[]');return Array.isArray(a)?a:[]}catch(e){return []}};
@@ -254,21 +254,27 @@ function useInventario(){
  async function runSync(){const cfg=ghCfg();if(!cfg)return false;
   if(busy.current){again.current=true;return false}busy.current=true;
   try{for(let intento=0;intento<3;intento++){
-    const r=await ghReq(cfg);let remotos=[],sha=null;
-    if(r.status===200){const j=await r.json();sha=j.sha;remotos=(JSON.parse(b64d(j.content)).movimientos||[]).filter(m=>m&&m.id)}
-    else if(r.status===401||r.status===403)throw new Error('clave');else if(r.status!==404)throw new Error('red');
-    if(cfg.nuevo){if(remotos.length)escribir([]);ghSet(Object.assign({},cfg,{nuevo:false}))}
+    const r=await ghReq(cfg);let remotos=[],sha=null,base=null;
+    if(r.status===200){const j=await r.json();sha=j.sha;const d=JSON.parse(b64d(j.content));base=d.base||null;remotos=(d.movimientos||[]).filter(m=>m&&m.id)}
+    else if(r.status===401||r.status===403)throw new Error('clave');else if(r.status!==404)throw new Error('red '+r.status);
+    // «base» identifica el inventario compartido. Si este equipo tiene otra (o ninguna) y la copia ya tiene una,
+    // este equipo deja sus datos y toma los compartidos. Si la copia aún no tiene base, este equipo la crea con lo suyo.
+    let miBase=localStorage.getItem(LS_BASE);
+    if(base&&base!==miBase){escribir([]);localStorage.setItem(LS_BASE,base);miBase=base}
+    const nuevaBase=!base;if(nuevaBase){miBase=uid();}
+    if(cfg.nuevo)ghSet(Object.assign({},cfg,{nuevo:false}));
     const locales=leer();const ids=new Set(remotos.map(m=>m.id));const todos=remotos.slice();
     for(const m of locales)if(!ids.has(m.id)){todos.push(m);ids.add(m.id)}
     todos.sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0);
     escribir(todos);setMovs(todos);
-    if(todos.length!==remotos.length){
-     const body={message:'Inventario: '+todos.length+' movimientos (desde '+equipo+')',content:b64e(JSON.stringify({app:'retacitos',version:1,movimientos:todos},null,1))};if(sha)body.sha=sha;
+    if(nuevaBase||todos.length!==remotos.length){
+     const body={message:'Inventario: '+todos.length+' movimientos (desde '+equipo+')',content:b64e(JSON.stringify({app:'retacitos',version:1,base:miBase,movimientos:todos},null,1))};if(sha)body.sha=sha;
      const p=await ghReq(cfg,{method:'PUT',body:JSON.stringify(body)});
-     if(p.status===409||p.status===422)continue;if(p.status===401||p.status===403)throw new Error('clave');if(!p.ok)throw new Error('red')}
+     if(p.status===409||p.status===422)continue;if(p.status===401||p.status===403)throw new Error('clave');if(!p.ok)throw new Error('red '+p.status);
+     if(nuevaBase)localStorage.setItem(LS_BASE,miBase)}
     setSync({txt:'Inventario compartido · al día a las '+hora(),bad:false});return true}
    throw new Error('red')}
-  catch(e){setSync(e.message==='clave'?{txt:'La copia no se pudo guardar: revisar la clave en «Más».',bad:true}:{txt:'Sin internet: lo anotado queda en este equipo y se copia al volver la señal.',bad:false});return false}
+  catch(e){const m=String(e&&e.message||'');setSync(m==='clave'?{txt:'No se pudo compartir: GitHub no acepta la clave. Revisar en Más opciones.',bad:true}:/^red \d/.test(m)?{txt:'No se pudo compartir (GitHub respondió '+m.slice(4)+'). Lo anotado queda en este equipo.',bad:true}:{txt:'Sin internet: lo anotado queda en este equipo y se comparte al volver la señal.',bad:false});return false}
   finally{busy.current=false;if(again.current){again.current=false;setTimeout(runSync,500)}}}
  const pronto=()=>{if(!ghCfg())return;clearTimeout(timer.current);timer.current=setTimeout(runSync,1500)};
  useEffect(()=>{
@@ -280,10 +286,15 @@ function useInventario(){
   const st=e=>{if(e.key===LS)setMovs(leer())};window.addEventListener('storage',st);
   return ()=>{document.removeEventListener('visibilitychange',vis);window.removeEventListener('online',runSync);clearInterval(iv);window.removeEventListener('storage',st)}},[]);
  function agregar(m){const mov=Object.assign({id:uid(),t:new Date().toISOString(),eq:equipo},m);const a=leer().concat([mov]);escribir(a);setMovs(a);pronto();return mov}
+ async function reiniciar(conDiez){const cfg=ghCfg();if(!cfg)return false;const b=uid();const movs=[];
+  if(conDiez){const items=[];for(const p of PRODUCTOS)for(const v of (p.vars||['']))for(const s of p.tallas)items.push({p:p.id,v,s,c:10,conteo:10,antes:0});movs.push({id:uid(),t:new Date().toISOString(),eq:equipo,tipo:'correccion',general:true,prueba:true,valor:10,items})}
+  for(let i=0;i<3;i++){const r=await ghReq(cfg);const sha=r.status===200?(await r.json()).sha:null;
+   const p=await ghReq(cfg,{method:'PUT',body:JSON.stringify(Object.assign({message:'Inventario reiniciado desde '+equipo,content:b64e(JSON.stringify({app:'retacitos',version:1,base:b,movimientos:movs},null,1))},sha?{sha}:{}))});
+   if(p.ok){escribir(movs);localStorage.setItem(LS_BASE,b);setMovs(movs);setSync({txt:'Inventario compartido · al día a las '+hora(),bad:false});return true}if(p.status!==409&&p.status!==422)return false}return false}
  function importar(lista){const a=leer();const ids=new Set(a.map(m=>m.id));let n=0;for(const m of lista)if(m&&m.id&&m.tipo&&!ids.has(m.id)){a.push(m);ids.add(m.id);n++}
   a.sort((x,y)=>x.t<y.t?-1:1);escribir(a);setMovs(a);pronto();return n}
  const datos=useMemo(()=>calcular(movs),[movs]);
- return {movs,datos,agregar,importar,sync,runSync};
+ return {movs,datos,agregar,importar,sync,runSync,reiniciar};
 }
 
 /* ---------- Piezas comunes ---------- */
@@ -641,7 +652,7 @@ function Mas({inv,ir,avisar}){
   </div></div>`}
 
 function GitHub({inv,ir}){
- const cur=ghCfg();const [repo,setRepo]=useState((cur&&cur.repo)||'yb-garage/retacitos-datos');const [token,setToken]=useState('');const [msg,setMsg]=useState('');const [busy,setBusy]=useState(false);
+ const cur=ghCfg();const [repo,setRepo]=useState((cur&&cur.repo)||'yb-garage/retacitos-datos');const [token,setToken]=useState('');const [msg,setMsg]=useState('');const [busy,setBusy]=useState(false);const [reini,setReini]=useState(null);
  async function conectar(){if(!token.trim()&&!cur){setMsg('Pegue la clave de GitHub.');return}
   ghSet({repo:repo.trim(),token:token.trim()||cur.token,nuevo:!cur});setBusy(true);setMsg('Probando…');const ok=await inv.runSync();setBusy(false);
   setMsg(ok?'Conectado. La copia se guarda sola después de cada cambio.':'No funcionó. Revise el repositorio y la clave.');setToken('')}
@@ -663,6 +674,12 @@ function GitHub({inv,ir}){
       try{if(navigator.share){await navigator.share({title:'Retacitos',text:'Abre este enlace para usar el inventario de Retacitos:',url});return}}catch(e){if(e&&e.name==='AbortError')return}
       try{await navigator.clipboard.writeText(url);setMsg('Enlace copiado. Péguelo en WhatsApp.')}catch(e){setMsg(url)}}}>Compartir enlace de conexión</button>
     <small class="note">Quien tenga este enlace puede ver y cambiar el inventario. Mándelo solo a quienes atienden la tienda. Lo que tenga ese equipo antes de conectarse se reemplaza por el inventario compartido.</small></div>`}
+   ${cur&&html`<div class="card"><h3>Empezar de nuevo en todos los equipos</h3>
+    <p style=${{margin:'8px 0 0'}}>Borra el inventario compartido (stock, ventas, pedidos) en todos los equipos conectados. Úselo para quitar las pruebas.</p>
+    <button class="ghost" onClick=${()=>setReini(10)}>Reiniciar con 10 de todo (para probar)</button>
+    <button class="ghost" style=${{borderColor:'var(--red)',color:'var(--red)'}} onClick=${()=>setReini(0)}>Reiniciar en cero (uso real)</button></div>`}
+   ${reini!==null&&html`<${Confirmar} texto=${reini?'¿Reiniciar todo con 10 de stock?':'¿Reiniciar todo en cero?'} detalle="Se borran el stock, las ventas y los pedidos en todos los equipos. La lista de precios vuelve a la de 2026." si="Sí, reiniciar" peligro
+     onSi=${async()=>{const n=reini;setReini(null);setMsg('Reiniciando…');const ok=await inv.reiniciar(n===10);setMsg(ok?'Listo: todos los equipos empiezan de nuevo'+(n?' con 10 de todo.':' en cero.'):'No se pudo reiniciar. Revise la conexión.')}} onNo=${()=>setReini(null)}/>`}
    ${cur&&html`<button class="ghost" style=${{borderColor:'var(--red)',color:'var(--red)'}} onClick=${()=>{ghSet(null);setMsg('Desconectado. Los datos siguen en este equipo.')}}>Desconectar este equipo</button>`}
   </div></div>`}
 
