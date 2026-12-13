@@ -237,6 +237,12 @@ const b64e=str=>{const b=new TextEncoder().encode(str);let o='';for(let i=0;i<b.
 const b64d=t=>new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g,'')),c=>c.charCodeAt(0)));
 const ARCHIVO='inventario.json';
 const ghReq=(cfg,opt)=>fetch('https://api.github.com/repos/'+cfg.repo+'/contents/'+ARCHIVO,Object.assign({cache:'no-store'},opt||{},{headers:{Authorization:'Bearer '+cfg.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}}));
+// Enlace para conectar otro equipo: .../retacitos/#conectar=<repo y clave>. El equipo toma el inventario compartido.
+const b64url=o=>b64e(JSON.stringify(o)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const ENLACE=(()=>{const m=location.hash.match(/conectar=([\w-]+)/);if(!m)return false;
+ try{const c=JSON.parse(b64d(m[1].replace(/-/g,'+').replace(/_/g,'/')));if(c.repo&&c.token){ghSet({repo:c.repo,token:c.token,nuevo:true});history.replaceState(null,'',location.pathname);return true}}catch(e){}
+ return false})();
+window.addEventListener('hashchange',()=>{if(/conectar=/.test(location.hash))location.reload()});
 const hora=d=>new Date(d||Date.now()).toLocaleTimeString('es-PE',{hour:'numeric',minute:'2-digit'});
 
 function useInventario(){
@@ -251,6 +257,7 @@ function useInventario(){
     const r=await ghReq(cfg);let remotos=[],sha=null;
     if(r.status===200){const j=await r.json();sha=j.sha;remotos=(JSON.parse(b64d(j.content)).movimientos||[]).filter(m=>m&&m.id)}
     else if(r.status===401||r.status===403)throw new Error('clave');else if(r.status!==404)throw new Error('red');
+    if(cfg.nuevo){if(remotos.length)escribir([]);ghSet(Object.assign({},cfg,{nuevo:false}))}
     const locales=leer();const ids=new Set(remotos.map(m=>m.id));const todos=remotos.slice();
     for(const m of locales)if(!ids.has(m.id)){todos.push(m);ids.add(m.id)}
     todos.sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0);
@@ -259,7 +266,7 @@ function useInventario(){
      const body={message:'Inventario: '+todos.length+' movimientos (desde '+equipo+')',content:b64e(JSON.stringify({app:'retacitos',version:1,movimientos:todos},null,1))};if(sha)body.sha=sha;
      const p=await ghReq(cfg,{method:'PUT',body:JSON.stringify(body)});
      if(p.status===409||p.status===422)continue;if(p.status===401||p.status===403)throw new Error('clave');if(!p.ok)throw new Error('red')}
-    setSync({txt:'Copia guardada a las '+hora(),bad:false});return true}
+    setSync({txt:'Inventario compartido · al día a las '+hora(),bad:false});return true}
    throw new Error('red')}
   catch(e){setSync(e.message==='clave'?{txt:'La copia no se pudo guardar: revisar la clave en «Más».',bad:true}:{txt:'Sin internet: lo anotado queda en este equipo y se copia al volver la señal.',bad:false});return false}
   finally{busy.current=false;if(again.current){again.current=false;setTimeout(runSync,500)}}}
@@ -269,7 +276,7 @@ function useInventario(){
   runSync();
   const vis=()=>{if(document.visibilityState==='visible')runSync()};
   document.addEventListener('visibilitychange',vis);window.addEventListener('online',runSync);
-  const iv=setInterval(()=>{if(document.visibilityState==='visible')runSync()},60000);
+  const iv=setInterval(()=>{if(document.visibilityState==='visible')runSync()},30000);
   const st=e=>{if(e.key===LS)setMovs(leer())};window.addEventListener('storage',st);
   return ()=>{document.removeEventListener('visibilitychange',vis);window.removeEventListener('online',runSync);clearInterval(iv);window.removeEventListener('storage',st)}},[]);
  function agregar(m){const mov=Object.assign({id:uid(),t:new Date().toISOString(),eq:equipo},m);const a=leer().concat([mov]);escribir(a);setMovs(a);pronto();return mov}
@@ -616,7 +623,7 @@ function Mas({inv,ir,avisar}){
    <button class="ghost" onClick=${()=>ir('conteo')}>🔢 Corregir una sola talla</button>
    <button class="ghost" onClick=${()=>ir('historial')}>🕘 Historial y anular</button>
    <button class="ghost" onClick=${()=>descargar('stock-retacitos-'+hoy()+'.csv',stockCSV(inv.datos),'text/csv;charset=utf-8')}>📊 Descargar stock para Excel</button>
-   <button class="ghost" onClick=${()=>ir('github')}>☁️ Copia de seguridad en GitHub</button>
+   <button class="ghost" onClick=${()=>ir('github')}>☁️ Compartir entre celulares y laptop</button>
    <div class="sec"><h2>Copia en archivo</h2>
     <button class="ghost" onClick=${()=>descargar('retacitos-copia-'+hoy()+'.json',JSON.stringify({app:'retacitos',version:1,movimientos:inv.movs},null,1),'application/json')}>Guardar copia en archivo</button>
     <button class="ghost" onClick=${()=>fileRef.current.click()}>Cargar copia desde archivo</button>
@@ -636,12 +643,12 @@ function Mas({inv,ir,avisar}){
 function GitHub({inv,ir}){
  const cur=ghCfg();const [repo,setRepo]=useState((cur&&cur.repo)||'yb-garage/retacitos-datos');const [token,setToken]=useState('');const [msg,setMsg]=useState('');const [busy,setBusy]=useState(false);
  async function conectar(){if(!token.trim()&&!cur){setMsg('Pegue la clave de GitHub.');return}
-  ghSet({repo:repo.trim(),token:token.trim()||cur.token});setBusy(true);setMsg('Probando…');const ok=await inv.runSync();setBusy(false);
+  ghSet({repo:repo.trim(),token:token.trim()||cur.token,nuevo:!cur});setBusy(true);setMsg('Probando…');const ok=await inv.runSync();setBusy(false);
   setMsg(ok?'Conectado. La copia se guarda sola después de cada cambio.':'No funcionó. Revise el repositorio y la clave.');setToken('')}
  return html`<div>
-  <${Top} titulo="Copia en GitHub" onBack=${()=>ir('mas')}/>
+  <${Top} titulo="Inventario compartido" onBack=${()=>ir('mas')}/>
   <div class="app">
-   <p>Con esto, todo lo que se anota se copia en un repositorio privado de GitHub. Así no se pierde nada si se cambia el celular, y la laptop y el celular ven el mismo inventario.</p>
+   <p>Con esto, todos los equipos (celulares y laptop) comparten un solo inventario, guardado en un repositorio privado de GitHub. Los cambios de un equipo aparecen en los otros en menos de un minuto.</p>
    <p class="sync" style=${{textAlign:'left'}}>${cur?'Estado: '+(inv.sync.txt||'conectado'):'Estado: sin copia en GitHub'}</p>
    <label class="f" for="repo">Repositorio</label>
    <input id="repo" class="inp" value=${repo} onInput=${e=>setRepo(e.target.value)} autoComplete="off"/>
@@ -650,6 +657,12 @@ function GitHub({inv,ir}){
    <small class="note">Se guarda solo en este equipo. Se crea en <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a>: dueño «yb-garage», solo el repositorio retacitos-datos, permiso «Contents: Read and write».</small>
    <button class="save" disabled=${busy} onClick=${conectar}>${cur?'Guardar y probar':'Conectar'}</button>
    ${msg&&html`<div class="hint">${msg}</div>`}
+   ${cur&&html`<div class="card"><h3>Conectar otro equipo</h3>
+    <p style=${{margin:'8px 0 0'}}>Mande este enlace por WhatsApp al celular de la otra persona. Al abrirlo, ese equipo queda conectado y ve el mismo inventario.</p>
+    <button class="save green" onClick=${async()=>{const url=location.origin+location.pathname+'#conectar='+b64url({repo:cur.repo,token:cur.token});
+      try{if(navigator.share){await navigator.share({title:'Retacitos',text:'Abre este enlace para usar el inventario de Retacitos:',url});return}}catch(e){if(e&&e.name==='AbortError')return}
+      try{await navigator.clipboard.writeText(url);setMsg('Enlace copiado. Péguelo en WhatsApp.')}catch(e){setMsg(url)}}}>Compartir enlace de conexión</button>
+    <small class="note">Quien tenga este enlace puede ver y cambiar el inventario. Mándelo solo a quienes atienden la tienda. Lo que tenga ese equipo antes de conectarse se reemplaza por el inventario compartido.</small></div>`}
    ${cur&&html`<button class="ghost" style=${{borderColor:'var(--red)',color:'var(--red)'}} onClick=${()=>{ghSet(null);setMsg('Desconectado. Los datos siguen en este equipo.')}}>Desconectar este equipo</button>`}
   </div></div>`}
 
