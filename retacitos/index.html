@@ -125,6 +125,17 @@ table.st .falta{color:var(--red);font-weight:700}
 .hist .it.off{opacity:.55}.hist .it.off .txt{text-decoration:line-through}
 .hist .txt{flex:1;font-size:19px}
 .hist .txt b{display:block;font-size:20px}
+
+.cnt{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+@media (min-width:560px){.cnt{grid-template-columns:repeat(6,1fr)}}
+.cnt label{display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:700;font-size:20px}
+.cnt input{width:100%;min-height:60px;border:3px solid var(--line);border-radius:12px;text-align:center;font-size:26px;font-weight:700;background:#fff}
+.cnt input.cambio{border-color:var(--orange);background:#fff6d6}
+.barra{position:sticky;bottom:0;background:var(--bg);padding:12px 0 calc(12px + env(safe-area-inset-bottom));border-top:2px solid var(--line);margin-top:20px}
+.barra .save{margin-top:0}
+.todo{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.todo input{width:110px;min-height:64px;border:3px solid var(--line);border-radius:12px;text-align:center;font-size:28px;font-weight:700}
+.todo button{flex:1;min-width:180px;margin-top:0}
 small.note{display:block;color:var(--muted);font-size:17px;margin-top:6px}
 a{color:var(--blue2)}
 </style>
@@ -428,6 +439,7 @@ function Stock({inv,ir}){
   <${Top} titulo="Ver stock" onBack=${()=>ir('inicio')}/>
   <div class="app">
    <button class="ghost" style=${{borderColor:'var(--red)',color:'var(--red)'}} onClick=${()=>setFaltas(true)}>Ver lo que falta confeccionar</button>
+   <button class="ghost" onClick=${()=>ir('completo2')}>🧮 Actualizar stock completo</button>
    ${GRUPOS.map(g=>html`<div key=${g}><div class="grp">${g}</div><div class="grid">
     ${PRODUCTOS.filter(x=>x.g===g).map(x=>{const t=totalP(x);return html`<button key=${x.id} class=${'opt'+(t?'':' zero')} onClick=${()=>{setP(x.id);setV(x.vars?x.vars[0]:'')}}><span class="ic">${x.ic}</span>${x.n}<small>${t?'hay '+t:'no hay'}</small></button>`})}
    </div></div>`)}
@@ -451,7 +463,9 @@ function textoMov(m){
   case 'venta':return ['Venta',its];
   case 'pedido':return ['Pedido de '+m.cliente,its];
   case 'entrega':return ['Entrega',its];
-  case 'correccion':return ['Conteo corregido',its+': de '+m.antes+' a '+m.conteo];
+  case 'correccion':if(m.prueba)return ['Stock de prueba','Se puso '+m.valor+' en todas las prendas y tallas'];
+   if(m.general)return ['Stock completo actualizado',m.items.length+' '+plural(m.items.length,'talla cambiada','tallas cambiadas')+': '+m.items.slice(0,4).map(i=>nombre(i)+' a '+i.conteo).join(', ')+(m.items.length>4?'…':'')];
+   return ['Conteo corregido',its+': de '+m.antes+' a '+m.conteo];
   default:return [m.tipo,its]}}
 
 function Historial({inv,ir,avisar}){
@@ -474,6 +488,36 @@ function Historial({inv,ir,avisar}){
     onSi=${()=>{const m=inv.agregar({tipo:'anula',ref:conf.id});setConf(null);avisar('Movimiento anulado.',m.id,true)}} onNo=${()=>setConf(null)}/>`}
  </div>`}
 
+const TODAS=()=>{const a=[];for(const p of PRODUCTOS)for(const v of (p.vars||['']))for(const s of p.tallas)a.push({p:p.id,v,s});return a};
+function ponerTodo(inv,valores,extra){ // valores: key->numero; guarda solo lo que cambia, en un solo movimiento
+ const items=[];for(const it of TODAS()){const k=keyOf(it);if(!(k in valores))continue;const h=n0(inv.datos.hay,k),n=valores[k];if(n!==h)items.push(Object.assign({},it,{c:n-h,conteo:n,antes:h}))}
+ if(!items.length)return null;return inv.agregar(Object.assign({tipo:'correccion',general:true,items},extra||{}))}
+
+function StockCompleto({inv,ir,avisar,volver}){
+ const base=()=>{const o={};for(const it of TODAS()){const k=keyOf(it);o[k]=String(Math.max(0,n0(inv.datos.hay,k)))}return o};
+ const [vals,setVals]=useState(base);const [todo,setTodo]=useState('10');const [conf,setConf]=useState(false);const [salir,setSalir]=useState(false);
+ const num=x=>{const n=parseInt(x,10);return isNaN(n)||n<0?0:n};
+ const cambios=TODAS().filter(it=>{const k=keyOf(it);return num(vals[k])!==n0(inv.datos.hay,k)}).length;
+ function guardar(){const o={};for(const k in vals)o[k]=num(vals[k]);const m=ponerTodo(inv,o);setConf(false);
+  if(m)avisar('Stock actualizado: '+cambios+' '+plural(cambios,'talla','tallas')+'.',m.id);ir(volver||'mas')}
+ return html`<div>
+  <${Top} titulo="Actualizar stock completo" sub="Escriba lo que hay en el estante" onBack=${()=>cambios?setSalir(true):ir(volver||'mas')}/>
+  <div class="app" style=${{paddingBottom:'24px'}}>
+   <div class="card"><h3>Poner el mismo número en todo</h3>
+    <div class="todo" style=${{marginTop:'12px'}}><input inputMode="numeric" value=${todo} onInput=${e=>setTodo(e.target.value.replace(/\D/g,''))} aria-label="Número para todas las tallas"/>
+     <button class="ghost" onClick=${()=>{const n=String(num(todo)),o={};for(const it of TODAS())o[keyOf(it)]=n;setVals(o)}}>Poner en todas</button></div>
+    <small class="note">Después se puede cambiar talla por talla. Nada se guarda hasta tocar «Guardar».</small>
+   </div>
+   ${PRODUCTOS.map(p=>(p.vars||['']).map(v=>html`<div class="card" key=${p.id+v}><h3>${p.ic} ${p.n}${v?' · '+v:''}</h3>
+    <div class="cnt">${p.tallas.map(t=>{const k=keyOf({p:p.id,v,s:t});const ch=num(vals[k])!==n0(inv.datos.hay,k);
+     return html`<label key=${t}>${t==='Única'?'Única':'Talla '+t}<input class=${ch?'cambio':''} inputMode="numeric" value=${vals[k]} onFocus=${e=>e.target.select()}
+       onInput=${e=>{const x=e.target.value.replace(/\D/g,'');setVals(o=>Object.assign({},o,{[k]:x}))}}/></label>`})}</div></div>`))}
+   <div class="barra"><button class="save" disabled=${!cambios} onClick=${()=>setConf(true)}>${cambios?'Guardar '+cambios+' '+plural(cambios,'cambio','cambios'):'Sin cambios'}</button></div>
+  </div>
+  ${conf&&html`<${Confirmar} texto=${'¿Guardar '+cambios+' '+plural(cambios,'cambio','cambios')+'?'} detalle="El stock quedará con los números escritos. Si fue un error, se puede anular desde el Historial." si="Sí, guardar" onSi=${guardar} onNo=${()=>setConf(false)}/>`}
+  ${salir&&html`<${Confirmar} texto="¿Salir sin guardar?" detalle="Se perderán los números escritos." si="Sí, salir" no="No, seguir" peligro onSi=${()=>ir(volver||'mas')} onNo=${()=>setSalir(false)}/>`}
+ </div>`}
+
 function descargar(nombreArchivo,texto,tipo){const b=new Blob([texto],{type:tipo});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=nombreArchivo;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
 function stockCSV(d){const filas=[['Grupo','Prenda','Variante','Talla','Hay','Para pedidos','Libres']];
  for(const p of PRODUCTOS)for(const v of (p.vars||['']))for(const s of p.tallas){const k=keyOf({p:p.id,v,s}),h=n0(d.hay,k),a=n0(d.apartado,k);filas.push([p.g,p.n,v,s,h,a,h-a])}
@@ -481,11 +525,12 @@ function stockCSV(d){const filas=[['Grupo','Prenda','Variante','Talla','Hay','Pa
 const hoy=()=>new Date().toISOString().slice(0,10);
 
 function Mas({inv,ir,avisar}){
- const fileRef=useRef(null);
+ const fileRef=useRef(null);const [prueba,setPrueba]=useState(false);
  return html`<div>
   <${Top} titulo="Más opciones" onBack=${()=>ir('inicio')}/>
   <div class="app">
-   <button class="ghost" onClick=${()=>ir('conteo')}>🔢 Corregir un conteo</button>
+   <button class="ghost" onClick=${()=>ir('completo')}>🧮 Actualizar stock completo</button>
+   <button class="ghost" onClick=${()=>ir('conteo')}>🔢 Corregir una sola talla</button>
    <button class="ghost" onClick=${()=>ir('historial')}>🕘 Historial y anular</button>
    <button class="ghost" onClick=${()=>descargar('stock-retacitos-'+hoy()+'.csv',stockCSV(inv.datos),'text/csv;charset=utf-8')}>📊 Descargar stock para Excel</button>
    <button class="ghost" onClick=${()=>ir('github')}>☁️ Copia de seguridad en GitHub</button>
@@ -496,6 +541,12 @@ function Mas({inv,ir,avisar}){
       try{const j=JSON.parse(await f.text());const n=inv.importar(j.movimientos||[]);avisar(n?'Se agregaron '+n+' movimientos de la copia.':'La copia no tenía nada nuevo.')}catch(err){avisar('Ese archivo no es una copia de Retacitos.')}}}/>
     <small class="note">Cargar una copia solo agrega lo que falta; no borra nada.</small>
    </div>
+   <div class="sec"><h2>Para probar</h2>
+    <button class="ghost" onClick=${()=>setPrueba(true)}>🧪 Poner 10 de stock en todo</button>
+    <small class="note">Deja 10 prendas en cada prenda y talla. Para quitarlo: Historial → «Stock de prueba» → Anular.</small>
+   </div>
+   ${prueba&&html`<${Confirmar} texto="¿Poner 10 de stock en todo?" detalle="Es para probar la app. Se puede anular después desde el Historial." si="Sí, poner 10"
+     onSi=${()=>{const o={};for(const it of TODAS())o[keyOf(it)]=10;const m=ponerTodo(inv,o,{prueba:true,valor:10});setPrueba(false);avisar(m?'Listo: hay 10 de cada prenda y talla.':'Ya había 10 en todo.',m&&m.id)}} onNo=${()=>setPrueba(false)}/>`}
    <small class="note">Este equipo: ${equipo} · ${inv.movs.length} movimientos guardados.</small>
   </div></div>`}
 
@@ -523,11 +574,12 @@ function App(){
  const inv=useInventario();
  const [pant,setPant]=useState('inicio');
  const [toast,setToast]=useState(null);const tRef=useRef(null);
- const ir=x=>{setPant(x);window.scrollTo(0,0)};
- function avisar(msg,id,sinDeshacer){clearTimeout(tRef.current);setToast({msg,id:sinDeshacer?null:id});tRef.current=setTimeout(()=>setToast(null),id&&!sinDeshacer?9000:5000)}
+ const tAt=useRef(0);
+ const ir=x=>{setPant(x);window.scrollTo(0,0);if(Date.now()-tAt.current>600)setToast(null)};
+ function avisar(msg,id,sinDeshacer){clearTimeout(tRef.current);tAt.current=Date.now();setToast({msg,id:sinDeshacer?null:id});tRef.current=setTimeout(()=>setToast(null),id&&!sinDeshacer?9000:5000)}
  function deshacer(){const id=toast.id;setToast(null);inv.agregar({tipo:'anula',ref:id});avisar('Deshecho. Quedó como antes.')}
  const P={inv,ir,avisar};
- const vista={inicio:Inicio,entrada:Entrada,venta:Venta,pedido:Pedido,entregar:Entregar,stock:Stock,mas:Mas,historial:Historial,conteo:Conteo,github:GitHub}[pant]||Inicio;
+ const vista={inicio:Inicio,entrada:Entrada,venta:Venta,pedido:Pedido,entregar:Entregar,stock:Stock,mas:Mas,historial:Historial,conteo:Conteo,github:GitHub,completo:StockCompleto,completo2:p=>html`<${StockCompleto} ...${p} volver="stock"/>`}[pant]||Inicio;
  return html`<${React.Fragment}>
   <${vista} key=${pant} ...${P}/>
   ${toast&&html`<div class="toast" role="status"><span class="msg">✔ ${toast.msg}</span>${toast.id&&html`<button onClick=${deshacer}>Deshacer</button>`}</div>`}
