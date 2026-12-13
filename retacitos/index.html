@@ -206,6 +206,8 @@ const uid=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
 const equipo=(()=>{let d=localStorage.getItem(LS_DEV);if(!d){d=/Mobi|Android|iPhone/.test(navigator.userAgent)?'celular':'computadora';localStorage.setItem(LS_DEV,d)}return d})();
 const leer=()=>{try{const a=JSON.parse(localStorage.getItem(LS)||'[]');return Array.isArray(a)?a:[]}catch(e){return []}};
 const escribir=a=>localStorage.setItem(LS,JSON.stringify(a));
+// Mientras se prueba: un equipo nuevo, sin datos y sin copia en GitHub, empieza con 10 de todo (se anula desde el Historial).
+const STOCK_INICIAL=10;
 
 function calcular(movs){
  const anulados=new Set(movs.filter(m=>m.tipo==='anula').map(m=>m.ref));
@@ -238,7 +240,9 @@ const ghReq=(cfg,opt)=>fetch('https://api.github.com/repos/'+cfg.repo+'/contents
 const hora=d=>new Date(d||Date.now()).toLocaleTimeString('es-PE',{hour:'numeric',minute:'2-digit'});
 
 function useInventario(){
- const [movs,setMovs]=useState(leer);
+ const [movs,setMovs]=useState(()=>{const a=leer();if(a.length||ghCfg()||!STOCK_INICIAL)return a;
+  const items=[];for(const p of PRODUCTOS)for(const v of (p.vars||['']))for(const s of p.tallas)items.push({p:p.id,v,s,c:STOCK_INICIAL,conteo:STOCK_INICIAL,antes:0});
+  const b=[{id:uid(),t:new Date().toISOString(),eq:equipo,tipo:'correccion',general:true,prueba:true,valor:STOCK_INICIAL,items}];escribir(b);return b});
  const [sync,setSync]=useState({txt:ghCfg()?'Conectando con la copia…':'',bad:false});
  const busy=useRef(false),again=useRef(false),timer=useRef(null);
  async function runSync(){const cfg=ghCfg();if(!cfg)return false;
@@ -329,7 +333,7 @@ function Elegir({modo,inv,onListo,onSalir,onTerminar,titulo,inicio}){
    ${paso==='talla'&&html`<div>
      <div class="ask">¿Qué talla?</div>
      <div class="grid t">${prod.tallas.map(t=>{const h=hay(keyOf({p,v:v||'',s:t}));
-       return html`<button key=${t} class=${'opt size'+(h<=0?' zero':'')} onClick=${()=>elegirTalla(t)}>${t}<small>${h<=0?'no hay':'hay '+h}</small></button>`})}</div>
+       return html`<button key=${t} class=${'opt size'+(h<=0?' zero':'')} onClick=${()=>elegirTalla(t)}>${t}<small>${h<=0?'no hay':'hay '+h}</small>${conPrecio&&inv.datos.precio[keyOf({p,v:v||'',s:t})]!=null&&html`<small style=${{color:'var(--ink)',fontWeight:700}}>${sol(inv.datos.precio[keyOf({p,v:v||'',s:t})]).replace('.00','')}</small>`}</button>`})}</div>
    </div>`}
    ${hechos>0&&onTerminar&&(paso==='talla'||paso==='prenda')&&html`<button class="done" style=${{width:'100%',minHeight:'72px',marginTop:'20px',fontSize:'24px'}} onClick=${onTerminar}>✔ Terminé, volver al inicio</button>`}
    ${paso==='cantidad'&&html`<div>
@@ -477,11 +481,11 @@ function Stock({inv,ir}){
   <${Top} titulo=${prod.ic+' '+prod.n} onBack=${()=>setP(null)}/>
   <div class="app">
    ${prod.vars&&html`<div class="seg">${prod.vars.map(x=>html`<button key=${x} aria-pressed=${v===x} onClick=${()=>setV(x)}>${x}</button>`)}</div>`}
-   <table class="st" style=${{marginTop:prod.vars?0:'16px'}}><thead><tr><th>Talla</th><th>Hay</th><th>Para pedidos</th><th>Libres</th></tr></thead><tbody>
+   <table class="st" style=${{marginTop:prod.vars?0:'16px'}}><thead><tr><th>Talla</th><th>Hay</th><th>Pedidos</th><th>Libres</th><th>Precio</th></tr></thead><tbody>
     ${prod.tallas.map(t=>{const k=keyOf({p,v,s:t}),h=n0(hay,k),a=n0(apartado,k),l=h-a;
-     return html`<tr key=${t} class=${h<=0?'cero':h<=BAJO?'bajo':''}><td>${t}</td><td class="hay">${h}</td><td>${a||'–'}</td><td class=${l<0?'falta':''}>${l<0?'faltan '+(-l):l}</td></tr>`})}
+     return html`<tr key=${t} class=${h<=0?'cero':h<=BAJO?'bajo':''}><td>${t}</td><td class="hay">${h}</td><td>${a||'–'}</td><td class=${l<0?'falta':''}>${l<0?'faltan '+(-l):l}</td><td style=${{whiteSpace:'nowrap'}}>${inv.datos.precio[k]!=null?sol(inv.datos.precio[k]).replace('.00',''):'–'}</td></tr>`})}
    </tbody></table>
-   <div class="legend">«Hay» es lo que está en el estante. «Para pedidos» está apartado para clientes. En rojo, tallas sin prendas; en naranja, quedan ${BAJO} o menos.</div>
+   <div class="legend">«Hay» es lo que está en el estante. «Pedidos» está apartado para clientes. «Precio» es el de la Lista de precios. En rojo, tallas sin prendas; en naranja, quedan ${BAJO} o menos.</div>
   </div></div>`}
 
 function textoMov(m){
