@@ -274,7 +274,7 @@ function useInventario(){
      if(nuevaBase)localStorage.setItem(LS_BASE,miBase)}
     setSync({txt:'Inventario compartido · al día a las '+hora(),bad:false});return true}
    throw new Error('red')}
-  catch(e){const m=String(e&&e.message||'');setSync(m==='clave'?{txt:'No se pudo compartir: GitHub no acepta la clave. Revisar en Más opciones.',bad:true}:/^red \d/.test(m)?{txt:'No se pudo compartir (GitHub respondió '+m.slice(4)+'). Lo anotado queda en este equipo.',bad:true}:{txt:'Sin internet: lo anotado queda en este equipo y se comparte al volver la señal.',bad:false});return false}
+  catch(e){const m=String(e&&e.message||'');setSync(m==='clave'?{txt:'No se pudo compartir: GitHub no acepta la clave. Revisar en Más opciones.',bad:true}:m==='red 404'?{txt:'No se pudo compartir: la clave no tiene permiso para el repositorio '+(ghCfg()||{}).repo+'. Lo anotado queda en este equipo.',bad:true}:/^red \d/.test(m)?{txt:'No se pudo compartir (GitHub respondió '+m.slice(4)+'). Lo anotado queda en este equipo.',bad:true}:{txt:'Sin internet: lo anotado queda en este equipo y se comparte al volver la señal.',bad:false});return false}
   finally{busy.current=false;if(again.current){again.current=false;setTimeout(runSync,500)}}}
  const pronto=()=>{if(!ghCfg())return;clearTimeout(timer.current);timer.current=setTimeout(runSync,1500)};
  useEffect(()=>{
