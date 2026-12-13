@@ -49,6 +49,7 @@ header.top small{display:block;font-size:17px;font-weight:400;opacity:.9}
 .b-in{background:var(--greenbg);border-color:var(--green);color:#0f3d1d}
 .b-ped{background:var(--purplebg);border-color:var(--purple);color:#2e1650}
 .b-out{background:var(--orangebg);border-color:var(--orange);color:#5a2800}
+.b-sale{background:#fff4cc;border-color:#9a7400;color:#3d2e00}
 .b-stock{background:#e3eafb;border-color:var(--blue);color:#0f2457}
 .more{display:block;margin:24px auto 0;background:none;border:2px solid var(--line);border-radius:14px;min-height:56px;padding:0 24px;font-size:20px;color:var(--muted)}
 .sync{margin-top:18px;text-align:center;font-size:17px;color:var(--muted)}
@@ -155,7 +156,7 @@ const TALLAS=['4','6','8','10','12','14','16','S','M','L','XL'];
 const T_MEDIAS=['6','9','12'];
 const UNICA=['Única'];
 const PRODUCTOS=[
- {id:'buzo',n:'Buzo completo',ic:'🏃',g:'Buzo',vars:['Polynam','Piel de durazno'],tallas:TALLAS},
+ {id:'buzo',n:'Buzo completo',ic:'🏃',g:'Buzo',vars:['Polynam','Piel de durazno','Polar'],tallas:TALLAS},
  {id:'pantalon',n:'Pantalón escolar',ic:'👖',g:'Uniforme',tallas:TALLAS},
  {id:'casaca',n:'Casaca de uniforme',ic:'🧥',g:'Uniforme',tallas:TALLAS},
  {id:'camisa',n:'Camisa',ic:'👔',g:'Uniforme',tallas:TALLAS},
@@ -173,6 +174,19 @@ const PRODUCTOS=[
 ];
 const GRUPOS=['Buzo','Uniforme','Deporte','Accesorios','Medias'];
 const PROD=Object.fromEntries(PRODUCTOS.map(p=>[p.id,p]));
+// Lista de precios 2026 del colegio (la que pasó Yurivan). Lo que se cambie en «Lista de precios» manda sobre esto.
+const PRECIOS_2026=(()=>{const o={},put=(p,v,lista)=>{for(const [s,n] of Object.entries(lista))o[p+'|'+v+'|'+s]=n};
+ const grupos=a=>({'4':a[0],'6':a[0],'8':a[0],'10':a[1],'12':a[1],'14':a[2],'16':a[2],S:a[3],M:a[3],L:a[4],XL:a[4]});
+ const tallas=a=>{const r={},ts=['6','8','10','12','14','16','S','M','L','XL'];ts.forEach((t,i)=>r[t]=a[i]);r['4']=a[0];return r};
+ put('polo','Cuello redondo',grupos([30,33,36,39,42]));put('polo','Cuello camisero',grupos([33,36,39,42,45]));
+ put('short','',grupos([31,34,37,40,43]));
+ put('buzo','Polynam',grupos([79,85,89,92,95]));put('buzo','Piel de durazno',grupos([84,86,91,96,99]));put('buzo','Polar',grupos([55,55,58,60,60]));
+ put('camisa','',tallas([28,29,30,31,32,33,34,35,37,39]));put('blusa','',tallas([29,30,31,32,33,34,35,36,38,40]));
+ put('falda','',tallas([47,48,49,50,51,54,54,56,58,60]));put('pantalon','',tallas([47,48,49,50,51,54,54,56,58,60]));
+ put('casaca','',tallas([67,67,72,72,77,77,82,82,87,87]));
+ put('corbatav','',{'Única':12});put('corbatam','',{'Única':15});
+ put('mediasnino','',{'6':6,'9':6,'12':8});put('mediasnina','',{'6':11,'9':11,'12':12});
+ return o})();
 const BAJO=3; // con 1 a 3 prendas se marca "quedan pocas"
 
 const keyOf=it=>it.p+'|'+(it.v||'')+'|'+it.s;
@@ -181,6 +195,10 @@ function nombre(it,conTalla=true){const p=PROD[it.p];let t=p?p.n:it.p;if(it.v)t+
  if(conTalla&&it.s&&it.s!=='Única')t+=' talla '+it.s;return t}
 const plural=(n,a,b)=>n===1?a:b;
 const prendas=n=>n+' '+plural(n,'prenda','prendas');
+const sol=n=>'S/ '+(+n||0).toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});
+const aNum=x=>{const n=parseFloat(String(x==null?'':x).replace(',','.'));return isNaN(n)||n<0?null:Math.round(n*100)/100};
+const totalItems=items=>items.reduce((t,i)=>t+(i.pu!=null?i.pu*i.c:0),0);
+const sinPrecio=items=>items.some(i=>i.pu==null);
 
 /* ---------- Movimientos: el inventario sale de sumarlos ---------- */
 const LS='retacitos.movimientos.v1', LS_GH='retacitos.github.v1', LS_DEV='retacitos.equipo.v1';
@@ -191,20 +209,22 @@ const escribir=a=>localStorage.setItem(LS,JSON.stringify(a));
 
 function calcular(movs){
  const anulados=new Set(movs.filter(m=>m.tipo==='anula').map(m=>m.ref));
- const hay={},entregado={},pedidos=[];
+ const hay={},entregado={},pedidos=[],precio=Object.assign({},PRECIOS_2026),ventas=[];
  const add=(o,k,n)=>{o[k]=(o[k]||0)+n};
  const orden=movs.slice().sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0);
  for(const m of orden){if(anulados.has(m.id)||m.tipo==='anula')continue;
   if(m.tipo==='entrada'||m.tipo==='correccion')m.items.forEach(i=>add(hay,keyOf(i),i.c));
   else if(m.tipo==='venta')m.items.forEach(i=>add(hay,keyOf(i),-i.c));
   else if(m.tipo==='entrega'){m.items.forEach(i=>add(hay,keyOf(i),-i.c));const e=entregado[m.pedido]||(entregado[m.pedido]={});m.items.forEach(i=>add(e,keyOf(i),i.c))}
-  else if(m.tipo==='pedido')pedidos.push(m)}
+  else if(m.tipo==='pedido')pedidos.push(m);
+  else if(m.tipo==='precios')Object.assign(precio,m.precios);
+  if(m.tipo==='venta'||m.tipo==='entrega')ventas.push(m)}
  const apartado={};
  const peds=pedidos.map(p=>{const e=entregado[p.id]||{};
   const lineas=p.items.map(i=>{const k=keyOf(i),ya=Math.min(i.c,e[k]||0);return Object.assign({},i,{k,ya,pend:i.c-ya})});
   const pend=lineas.reduce((s,l)=>s+l.pend,0);if(pend>0)lineas.forEach(l=>{if(l.pend)add(apartado,l.k,l.pend)});
   return Object.assign({},p,{lineas,pend})});
- return {hay,apartado,pedidos:peds,anulados};
+ return {hay,apartado,pedidos:peds,anulados,precio,ventas};
 }
 const n0=(o,k)=>o[k]||0;
 
@@ -277,12 +297,13 @@ function Elegir({modo,inv,onListo,onSalir,onTerminar,titulo,inicio}){
  const [p,setP]=useState(inicio&&inicio.p||null);
  const [v,setV]=useState(inicio&&inicio.v||null);
  const [s,setS]=useState(null);
- const [c,setC]=useState(1);
+ const [c,setC]=useState(1);const [pu,setPu]=useState('');
  const prod=p&&PROD[p];
+ const conPrecio=modo==='venta'||modo==='pedido';
  const paso=!p?'prenda':(prod.vars&&v===null)?'variante':!s?'talla':'cantidad';
  const hay=k=>n0(inv.datos.hay,k),libres=k=>hay(k)-n0(inv.datos.apartado,k);
  useEffect(()=>{if(prod&&prod.tallas.length===1&&!s)elegirTalla(prod.tallas[0])},[p,v]);
- function elegirTalla(t){setS(t);const k=keyOf({p,v:v||'',s:t});setC(modo==='conteo'?Math.max(0,hay(k)):1)}
+ function elegirTalla(t){setS(t);const k=keyOf({p,v:v||'',s:t});setC(modo==='conteo'?Math.max(0,hay(k)):1);const pr=inv.datos.precio[k];setPu(pr!=null?String(pr):'')}
  function atras(){if(paso==='cantidad'){if(prod.tallas.length===1){setS(null);if(prod.vars)setV(null);else setP(null)}else setS(null)}
   else if(paso==='talla'){if(prod.vars)setV(null);else setP(null)}
   else if(paso==='variante')setP(null);else onSalir()}
@@ -317,9 +338,13 @@ function Elegir({modo,inv,onListo,onSalir,onTerminar,titulo,inicio}){
      <div class="quick">${(modo==='conteo'?[0,5,10,20]:[1,5,10,12,24]).map(n=>html`<button key=${n} onClick=${()=>setC(n)}>${n}</button>`)}
       ${modo!=='conteo'&&html`<button onClick=${()=>setC(x=>x+10)}>+10</button>`}</div>
      ${modo==='venta'&&html`<div class=${'hint'+(c>libres(k)?' warn':'')}>${c>libres(k)?(libres(k)<=0?'No hay libres en el estante':'Solo hay '+libres(k)+' libres'):'En el estante hay '+hay(k)}</div>`}
+     ${conPrecio&&html`<div class="card" style=${{marginTop:'16px'}}><label class="f" for="pu" style=${{marginTop:0}}>Precio de cada una (S/)</label>
+       <input id="pu" class="inp" inputMode="decimal" value=${pu} onFocus=${e=>e.target.select()} onInput=${e=>setPu(e.target.value.replace(/[^0-9.,]/g,''))} placeholder="Sin precio"/>
+       <div class="ask" style=${{margin:'12px 0 0',textAlign:'center'}}>${aNum(pu)!=null?'Total: '+sol(aNum(pu)*c):'Sin precio'}</div>
+       ${inv.datos.precio[k]==null&&html`<small class="note">Esta talla no tiene precio en la lista. Se puede poner en Más → Lista de precios.</small>`}</div>`}
      ${modo==='entrada'&&html`<div class="hint">Ahora hay ${hay(k)}; quedarán ${hay(k)+c}</div>`}
      ${modo==='conteo'&&html`<div class="hint">La app tenía ${hay(k)}${c!==hay(k)?'; se corregirá a '+c:''}</div>`}
-     <button class=${'save '+color} onClick=${()=>{onListo(Object.assign({},it,{c}));setHechos(h=>h+1);setS(prod.tallas.length===1?s:null);setC(1);if(prod.tallas.length===1){setP(null);setS(null)}}}>${verbo}</button>
+     <button class=${'save '+color} onClick=${()=>{onListo(Object.assign({},it,{c},conPrecio?{pu:aNum(pu)}:{}));setHechos(h=>h+1);setS(prod.tallas.length===1?s:null);setC(1);if(prod.tallas.length===1){setP(null);setS(null)}}}>${verbo}</button>
    </div>`}
   </div></div>`}
 
@@ -334,6 +359,7 @@ function Inicio({ir,inv}){
     <button class="big b-ped" onClick=${()=>ir('pedido')}><span class="ic">📝</span><span>Nuevo pedido<small>Un cliente encarga prendas</small></span></button>
     <button class="big b-out" onClick=${()=>ir('entregar')}><span class="ic">🛍️</span><span>Entregar o vender<small>${pend?pend+' '+plural(pend,'pedido','pedidos')+' por entregar':'Sale ropa del estante'}</small></span></button>
     <button class="big b-stock" onClick=${()=>ir('stock')}><span class="ic">📋</span><span>Ver stock<small>Cuánto hay de cada talla</small></span></button>
+    <button class="big b-sale" onClick=${()=>ir('ventas')}><span class="ic">💰</span><span>Ventas<small>Cuánto se vendió hoy y en el mes</small></span></button>
    </div>
    <button class="more" onClick=${()=>ir('mas')}>Más opciones…</button>
    ${inv.sync.txt&&html`<div class=${'sync'+(inv.sync.bad?' bad':'')}>${inv.sync.txt}</div>`}
@@ -345,7 +371,7 @@ function Entrada({inv,avisar,ir}){
 
 function Venta({inv,avisar,ir}){
  return html`<${Elegir} modo="venta" titulo="Venta sin pedido" inv=${inv} onSalir=${()=>ir('entregar')} onTerminar=${()=>ir('inicio')}
-  onListo=${it=>{const h=n0(inv.datos.hay,keyOf(it));const m=inv.agregar({tipo:'venta',items:[it]});avisar('Listo: salieron '+it.c+' '+nombre(it)+'. Quedan '+(h-it.c)+'.',m.id)}}/>`}
+  onListo=${it=>{const h=n0(inv.datos.hay,keyOf(it));const m=inv.agregar({tipo:'venta',items:[it]});avisar('Vendido: '+it.c+' '+nombre(it)+(it.pu!=null?' por '+sol(it.pu*it.c):'')+'. Quedan '+(h-it.c)+'.',m.id)}}/>`}
 
 function Conteo({inv,avisar,ir}){
  return html`<${Elegir} modo="conteo" titulo="Corregir un conteo" inv=${inv} onSalir=${()=>ir('mas')} onTerminar=${()=>ir('inicio')}
@@ -361,13 +387,14 @@ function Pedido({inv,avisar,ir}){
    onSalir=${()=>items.length?setEligiendo(false):ir('inicio')}
    onListo=${it=>{setItems(a=>juntar(a.concat([it])));setEligiendo(false)}}/>`;
  const total=items.reduce((s,i)=>s+i.c,0);
- function guardar(){const m=inv.agregar({tipo:'pedido',cliente:cliente.trim(),nota:nota.trim(),items});avisar('Pedido guardado para '+cliente.trim()+': '+prendas(total)+'.',m.id);ir('inicio')}
+ function guardar(){const m=inv.agregar({tipo:'pedido',cliente:cliente.trim(),nota:nota.trim(),items});const tt=totalItems(items);avisar('Pedido guardado para '+cliente.trim()+': '+prendas(total)+(tt?', '+sol(tt):'')+'.',m.id);ir('inicio')}
  return html`<div>
   <${Top} titulo="Nuevo pedido" sub=${prendas(total)} onBack=${()=>setSalir(true)}/>
   <div class="app">
    <div class="card"><h3>Prendas del pedido</h3>
-    <ul class="lines">${items.map((i,ix)=>html`<li key=${keyOf(i)}><span class="what">${PROD[i.p].ic} ${nombre(i)}</span><span class="n">× ${i.c}</span>
+    <ul class="lines">${items.map((i,ix)=>html`<li key=${keyOf(i)}><span class="what">${PROD[i.p].ic} ${nombre(i)}</span><span class="n">× ${i.c}${i.pu!=null?html`<br/><small style=${{fontWeight:400,fontSize:'17px'}}>${sol(i.pu*i.c)}</small>`:''}</span>
       <button class="mini del" onClick=${()=>setItems(a=>a.filter((_,j)=>j!==ix))}>Quitar</button></li>`)}</ul>
+    ${items.some(i=>i.pu!=null)&&html`<div class="ask" style=${{margin:'12px 0 0'}}>Total: ${sol(totalItems(items))}${sinPrecio(items)?html` <small class="note" style=${{display:'inline'}}>(hay prendas sin precio)</small>`:''}</div>`}
     <button class="ghost" onClick=${()=>setEligiendo(true)}>+ Agregar otra prenda</button>
    </div>
    <label class="f" for="cli">¿Para quién es?</label>
@@ -386,17 +413,18 @@ function Entregar({inv,avisar,ir}){
  const [abrir,setAbrir]=useState(null);const [conf,setConf]=useState(null);
  const pend=inv.datos.pedidos.filter(p=>p.pend>0).sort((a,b)=>a.t<b.t?-1:1);
  const hay=k=>Math.max(0,n0(inv.datos.hay,k));
- function entregar(p,lineas){const items=[];for(const l of lineas){const n=Math.min(l.pend,hay(l.k));if(n>0)items.push({p:l.p,v:l.v,s:l.s,c:n})}
+ function entregar(p,lineas){const items=[];for(const l of lineas){const n=Math.min(l.pend,hay(l.k));if(n>0)items.push(Object.assign({p:l.p,v:l.v,s:l.s,c:n},l.pu!=null?{pu:l.pu}:{}))}
   if(!items.length){avisar('No hay en el estante ninguna de esas prendas todavía.');return}
   const tot=items.reduce((s,i)=>s+i.c,0),falta=lineas.reduce((s,l)=>s+l.pend,0)-tot;
   const m=inv.agregar({tipo:'entrega',pedido:p.id,items});
-  avisar('Entregado a '+p.cliente+': '+prendas(tot)+'.'+(falta?' Faltan '+prendas(falta)+'.':' Pedido completo.'),m.id)}
+  avisar('Entregado a '+p.cliente+': '+prendas(tot)+(totalItems(items)?' ('+sol(totalItems(items))+')':'')+'.'+(falta?' Faltan '+prendas(falta)+'.':' Pedido completo.'),m.id)}
  const sel=abrir&&pend.find(p=>p.id===abrir);
  if(abrir&&!sel){setTimeout(()=>setAbrir(null));}
  if(sel)return html`<div>
   <${Top} titulo=${sel.cliente} sub=${'Pedido del '+fecha(sel.t)} onBack=${()=>setAbrir(null)}/>
   <div class="app">
    ${sel.nota&&html`<div class="path">📞 ${sel.nota}</div>`}
+   ${totalItems(sel.lineas)>0&&html`<div class="path">Total del pedido: <b>${sol(totalItems(sel.lineas))}</b> · por entregar: <b>${sol(sel.lineas.reduce((t,l)=>t+(l.pu!=null?l.pu*l.pend:0),0))}</b></div>`}
    <div class="card"><h3>Por entregar</h3><ul class="lines">
     ${sel.lineas.filter(l=>l.pend>0).map(l=>{const h=hay(l.k),n=Math.min(l.pend,h);
      return html`<li key=${l.k}><span class="what">${PROD[l.p].ic} ${nombre(l)}<br/>${h>=l.pend?html`<span class="tag ok">hay en estante</span>`:h>0?html`<span class="tag no">solo hay ${h}</span>`:html`<span class="tag no">no hay</span>`}</span>
@@ -460,9 +488,10 @@ function textoMov(m){
  const its=(m.items||[]).map(i=>(m.tipo==='correccion'?'':i.c+' ')+nombre(i)).join(', ');
  switch(m.tipo){
   case 'entrada':return ['Entrada',its];
-  case 'venta':return ['Venta',its];
+  case 'venta':return ['Venta'+(totalItems(m.items)?' · '+sol(totalItems(m.items)):''),its];
+  case 'precios':return ['Lista de precios actualizada',Object.keys(m.precios).length+' precios'];
   case 'pedido':return ['Pedido de '+m.cliente,its];
-  case 'entrega':return ['Entrega',its];
+  case 'entrega':return ['Entrega'+(totalItems(m.items)?' · '+sol(totalItems(m.items)):''),its];
   case 'correccion':if(m.prueba)return ['Stock de prueba','Se puso '+m.valor+' en todas las prendas y tallas'];
    if(m.general)return ['Stock completo actualizado',m.items.length+' '+plural(m.items.length,'talla cambiada','tallas cambiadas')+': '+m.items.slice(0,4).map(i=>nombre(i)+' a '+i.conteo).join(', ')+(m.items.length>4?'…':'')];
    return ['Conteo corregido',its+': de '+m.antes+' a '+m.conteo];
@@ -518,9 +547,58 @@ function StockCompleto({inv,ir,avisar,volver}){
   ${salir&&html`<${Confirmar} texto="¿Salir sin guardar?" detalle="Se perderán los números escritos." si="Sí, salir" no="No, seguir" peligro onSi=${()=>ir(volver||'mas')} onNo=${()=>setSalir(false)}/>`}
  </div>`}
 
+function Precios({inv,ir,avisar}){
+ const base=()=>{const o={};for(const it of TODAS()){const k=keyOf(it),pr=inv.datos.precio[k];o[k]=pr!=null?String(pr):''}return o};
+ const [vals,setVals]=useState(base);const [todo,setTodo]=useState({});const [salir,setSalir]=useState(false);
+ const cambiados=TODAS().map(keyOf).filter(k=>aNum(vals[k])!==(inv.datos.precio[k]!=null?inv.datos.precio[k]:null));
+ function guardar(){const pr={};for(const k of cambiados)pr[k]=aNum(vals[k]);const m=inv.agregar({tipo:'precios',precios:pr});avisar('Lista de precios guardada: '+cambiados.length+' '+plural(cambiados.length,'precio','precios')+'.',m.id);ir('mas')}
+ return html`<div>
+  <${Top} titulo="Lista de precios" sub="Precio de venta de cada una, en soles" onBack=${()=>cambiados.length?setSalir(true):ir('mas')}/>
+  <div class="app" style=${{paddingBottom:'24px'}}>
+   <small class="note">En cada prenda, escriba un precio y toque «Poner en todas» para usarlo en todas las tallas. Después puede cambiar las tallas que cuesten distinto.</small>
+   ${PRODUCTOS.map(p=>(p.vars||['']).map(v=>{const id=p.id+'|'+v;return html`<div class="card" key=${id}><h3>${p.ic} ${p.n}${v?' · '+v:''}</h3>
+    ${p.tallas.length>1&&html`<div class="todo" style=${{marginTop:'12px'}}><input inputMode="decimal" placeholder="S/" value=${todo[id]||''} aria-label=${'Precio para todas las tallas de '+p.n}
+      onInput=${e=>{const x=e.target.value.replace(/[^0-9.,]/g,'');setTodo(o=>Object.assign({},o,{[id]:x}))}}/>
+     <button class="ghost" onClick=${()=>{const x=todo[id]||'';setVals(o=>{const n=Object.assign({},o);for(const t of p.tallas)n[keyOf({p:p.id,v,s:t})]=x;return n})}}>Poner en todas</button></div>`}
+    <div class="cnt">${p.tallas.map(t=>{const k=keyOf({p:p.id,v,s:t});const ch=cambiados.includes(k);
+     return html`<label key=${t}>${t==='Única'?'Precio':'Talla '+t}<input class=${ch?'cambio':''} inputMode="decimal" placeholder="—" value=${vals[k]} onFocus=${e=>e.target.select()}
+       onInput=${e=>{const x=e.target.value.replace(/[^0-9.,]/g,'');setVals(o=>Object.assign({},o,{[k]:x}))}}/></label>`})}</div></div>`}))}
+   <div class="barra"><button class="save" disabled=${!cambiados.length} onClick=${guardar}>${cambiados.length?'Guardar '+cambiados.length+' '+plural(cambiados.length,'precio','precios'):'Sin cambios'}</button></div>
+  </div>
+  ${salir&&html`<${Confirmar} texto="¿Salir sin guardar los precios?" si="Sí, salir" no="No, seguir" peligro onSi=${()=>ir('mas')} onNo=${()=>setSalir(false)}/>`}
+ </div>`}
+
+function desde(periodo){const d=new Date();d.setHours(0,0,0,0);
+ if(periodo==='semana'){const w=(d.getDay()+6)%7;d.setDate(d.getDate()-w)}else if(periodo==='mes')d.setDate(1);else if(periodo==='todo')return '';
+ return d.toISOString()}
+function Ventas({inv,ir}){
+ const [per,setPer]=useState('hoy');
+ const ini=desde(per);const {anulados,pedidos}=inv.datos;
+ const lista=inv.datos.ventas.filter(m=>!ini||m.t>=ini);
+ const por={};let nPr=0,soles=0,sinP=0;
+ for(const m of lista)for(const i of m.items){const g=i.p+'|'+(i.v||'');const x=por[g]||(por[g]={p:i.p,v:i.v,c:0,s:0,t:{}});
+  x.c+=i.c;nPr+=i.c;x.t[i.s]=(x.t[i.s]||0)+i.c;if(i.pu!=null){x.s+=i.pu*i.c;soles+=i.pu*i.c}else sinP+=i.c}
+ const filas=Object.values(por).sort((a,b)=>b.c-a.c);
+ const porCobrar=pedidos.filter(p=>p.pend>0).reduce((t,p)=>t+p.lineas.reduce((u,l)=>u+(l.pu!=null?l.pu*l.pend:0),0),0);
+ return html`<div>
+  <${Top} titulo="Ventas" sub="Ventas y entregas de pedidos" onBack=${()=>ir('inicio')}/>
+  <div class="app">
+   <div class="seg">${[['hoy','Hoy'],['semana','Semana'],['mes','Mes'],['todo','Todo']].map(([k,t])=>html`<button key=${k} aria-pressed=${per===k} onClick=${()=>setPer(k)}>${t}</button>`)}</div>
+   <div class="row2" style=${{marginTop:0}}>
+    <div class="card" style=${{margin:0,textAlign:'center'}}><div class="meta">Vendido</div><div style=${{fontSize:'30px',fontWeight:700,whiteSpace:'nowrap'}}>${sol(soles)}</div></div>
+    <div class="card" style=${{margin:0,textAlign:'center'}}><div class="meta">Prendas</div><div style=${{fontSize:'34px',fontWeight:700}}>${nPr}</div></div>
+   </div>
+   ${sinP>0&&html`<small class="note">${prendas(sinP)} se vendieron sin precio y no suman en soles.</small>`}
+   ${!filas.length?html`<div class="empty">No hay ventas en este periodo.</div>`:html`<div class="card"><h3>Lo que más se vende</h3><ul class="lines">
+    ${filas.map(x=>{const top=Object.entries(x.t).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([t,n])=>(t==='Única'?'':'T'+t+': ')+n).join(' · ');
+     return html`<li key=${x.p+x.v}><span class="what">${PROD[x.p].ic} ${nombre({p:x.p,v:x.v},false)}<br/><small class="note" style=${{display:'inline'}}>${top}</small></span><span class="n" style=${{textAlign:'right'}}>${x.c}<br/><small style=${{fontWeight:400,fontSize:'17px'}}>${sol(x.s)}</small></span></li>`})}
+   </ul></div>`}
+   ${porCobrar>0&&html`<div class="path">Pedidos por entregar: <b>${sol(porCobrar)}</b> (se suman a las ventas cuando se entregan)</div>`}
+  </div></div>`}
+
 function descargar(nombreArchivo,texto,tipo){const b=new Blob([texto],{type:tipo});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=nombreArchivo;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
-function stockCSV(d){const filas=[['Grupo','Prenda','Variante','Talla','Hay','Para pedidos','Libres']];
- for(const p of PRODUCTOS)for(const v of (p.vars||['']))for(const s of p.tallas){const k=keyOf({p:p.id,v,s}),h=n0(d.hay,k),a=n0(d.apartado,k);filas.push([p.g,p.n,v,s,h,a,h-a])}
+function stockCSV(d){const filas=[['Grupo','Prenda','Variante','Talla','Hay','Para pedidos','Libres','Precio S/']];
+ for(const p of PRODUCTOS)for(const v of (p.vars||['']))for(const s of p.tallas){const k=keyOf({p:p.id,v,s}),h=n0(d.hay,k),a=n0(d.apartado,k);const pr=d.precio[k];filas.push([p.g,p.n,v,s,h,a,h-a,pr!=null?String(pr).replace('.',','):''])}
  return '﻿'+filas.map(r=>r.map(x=>{x=String(x);return /[;"\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x}).join(';')).join('\r\n')}
 const hoy=()=>new Date().toISOString().slice(0,10);
 
@@ -529,6 +607,7 @@ function Mas({inv,ir,avisar}){
  return html`<div>
   <${Top} titulo="Más opciones" onBack=${()=>ir('inicio')}/>
   <div class="app">
+   <button class="ghost" onClick=${()=>ir('precios')}>💲 Lista de precios</button>
    <button class="ghost" onClick=${()=>ir('completo')}>🧮 Actualizar stock completo</button>
    <button class="ghost" onClick=${()=>ir('conteo')}>🔢 Corregir una sola talla</button>
    <button class="ghost" onClick=${()=>ir('historial')}>🕘 Historial y anular</button>
@@ -579,7 +658,7 @@ function App(){
  function avisar(msg,id,sinDeshacer){clearTimeout(tRef.current);tAt.current=Date.now();setToast({msg,id:sinDeshacer?null:id});tRef.current=setTimeout(()=>setToast(null),id&&!sinDeshacer?9000:5000)}
  function deshacer(){const id=toast.id;setToast(null);inv.agregar({tipo:'anula',ref:id});avisar('Deshecho. Quedó como antes.')}
  const P={inv,ir,avisar};
- const vista={inicio:Inicio,entrada:Entrada,venta:Venta,pedido:Pedido,entregar:Entregar,stock:Stock,mas:Mas,historial:Historial,conteo:Conteo,github:GitHub,completo:StockCompleto,completo2:p=>html`<${StockCompleto} ...${p} volver="stock"/>`}[pant]||Inicio;
+ const vista={inicio:Inicio,entrada:Entrada,venta:Venta,pedido:Pedido,entregar:Entregar,stock:Stock,mas:Mas,historial:Historial,conteo:Conteo,github:GitHub,completo:StockCompleto,precios:Precios,ventas:Ventas,completo2:p=>html`<${StockCompleto} ...${p} volver="stock"/>`}[pant]||Inicio;
  return html`<${React.Fragment}>
   <${vista} key=${pant} ...${P}/>
   ${toast&&html`<div class="toast" role="status"><span class="msg">✔ ${toast.msg}</span>${toast.id&&html`<button onClick=${deshacer}>Deshacer</button>`}</div>`}
