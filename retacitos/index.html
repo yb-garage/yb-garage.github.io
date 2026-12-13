@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Retacitos · Inventario</title>
+<meta name="description" content="Inventario de uniformes escolares de Retacitos: entradas de mercadería, pedidos de clientes, entregas y stock por talla.">
+<meta name="theme-color" content="#1d3f8f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* Para una persona mayor: letra grande, botones grandes, alto contraste, pocas cosas por pantalla.
+   Colores: azul de uniforme escolar, amarillo de acento, verde para lo que entra, naranja para lo que sale. */
+:root{color-scheme:light;
+ --bg:#f4f1ea;--ink:#141821;--muted:#4a5060;--card:#ffffff;--line:#c9c3b6;
+ --blue:#1d3f8f;--blue2:#2b55b8;--yellow:#ffcc33;
+ --green:#1f7a3a;--greenbg:#e3f3e7;--orange:#b4520a;--orangebg:#fdebd9;
+ --purple:#5b2d91;--purplebg:#eee4f8;--red:#b3261e;--redbg:#fbe3e1;--grey:#5c6270;--greybg:#eceae4}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.4 "Atkinson Hyperlegible",system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:4px solid var(--yellow);outline-offset:2px}
+h1,h2,h3{margin:0;line-height:1.15}
+.app{max-width:760px;margin:0 auto;padding:0 16px calc(150px + env(safe-area-inset-bottom))}
+header.top{background:var(--blue);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;border-bottom:6px solid var(--yellow)}
+header.top .in{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:12px;min-height:56px}
+header.top h1{font-size:clamp(21px,6vw,28px);flex:1}
+header.top small{display:block;font-size:17px;font-weight:400;opacity:.9}
+.back{background:#fff;color:var(--blue);border:0;border-radius:14px;font-weight:700;font-size:22px;min-height:56px;padding:0 18px;white-space:nowrap}
+.done{background:var(--yellow);color:#141821;border:0;border-radius:14px;font-weight:700;font-size:22px;min-height:56px;padding:0 18px}
+.sec{margin:20px 0}
+.sec>h2{font-size:24px;margin:0 0 12px}
+.ask{font-size:26px;font-weight:700;margin:20px 0 14px}
+.path{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px 14px;margin-top:16px;font-size:20px}
+.path b{color:var(--blue)}
+
+/* Inicio: cuatro botones grandes */
+.home{display:grid;gap:16px;margin-top:20px}
+.big{display:flex;align-items:center;gap:18px;width:100%;min-height:104px;border-radius:20px;border:3px solid transparent;padding:14px 20px;text-align:left;font-size:28px;font-weight:700;box-shadow:0 2px 0 rgba(0,0,0,.08)}
+.big .ic{font-size:44px;line-height:1;width:56px;text-align:center}
+.big small{display:block;font-size:18px;font-weight:400;margin-top:2px}
+.b-in{background:var(--greenbg);border-color:var(--green);color:#0f3d1d}
+.b-ped{background:var(--purplebg);border-color:var(--purple);color:#2e1650}
+.b-out{background:var(--orangebg);border-color:var(--orange);color:#5a2800}
+.b-stock{background:#e3eafb;border-color:var(--blue);color:#0f2457}
+.more{display:block;margin:24px auto 0;background:none;border:2px solid var(--line);border-radius:14px;min-height:56px;padding:0 24px;font-size:20px;color:var(--muted)}
+.sync{margin-top:18px;text-align:center;font-size:17px;color:var(--muted)}
+.sync.bad{color:var(--red);font-weight:700}
+
+/* Grillas de opciones */
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.grid.t{grid-template-columns:repeat(3,1fr)}
+@media (min-width:560px){.grid{grid-template-columns:repeat(3,1fr)}.grid.t{grid-template-columns:repeat(4,1fr)}}
+.opt{background:var(--card);border:3px solid var(--line);border-radius:16px;min-height:92px;padding:10px;font-size:21px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center}
+.opt .ic{font-size:36px;line-height:1}
+.opt small{font-size:16px;font-weight:400;color:var(--muted)}
+.opt.size{font-size:30px;min-height:96px}
+.opt.size small{font-size:16px}
+.opt.zero small{color:var(--red);font-weight:700}
+.opt:active{transform:scale(.98)}
+.grp{font-size:19px;color:var(--muted);font-weight:700;margin:18px 0 8px;text-transform:uppercase;letter-spacing:.04em}
+
+/* Cantidad */
+.qty{display:flex;align-items:center;justify-content:center;gap:18px;margin:16px 0}
+.qty button{width:92px;height:92px;border-radius:50%;border:3px solid var(--blue);background:#fff;color:var(--blue);font-size:52px;font-weight:700;line-height:1}
+.qty output{font-size:72px;font-weight:700;min-width:130px;text-align:center}
+.quick{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.quick button{min-height:56px;min-width:76px;border-radius:14px;border:2px solid var(--line);background:#fff;font-size:22px;font-weight:700}
+.hint{text-align:center;font-size:20px;color:var(--muted);margin:10px 0}
+.hint.warn{color:var(--red);font-weight:700}
+.save{display:block;width:100%;min-height:80px;border:0;border-radius:18px;background:var(--blue);color:#fff;font-size:28px;font-weight:700;margin-top:22px}
+.save:disabled{opacity:.45}
+.save.green{background:var(--green)}.save.orange{background:var(--orange)}.save.purple{background:var(--purple)}
+.ghost{display:block;width:100%;min-height:64px;border-radius:16px;border:3px solid var(--blue);background:#fff;color:var(--blue);font-size:23px;font-weight:700;margin-top:14px}
+
+/* Tarjetas y listas */
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:16px;margin:14px 0}
+.card h3{font-size:24px}
+.card .meta{color:var(--muted);font-size:18px;margin-top:2px}
+.lines{list-style:none;margin:12px 0 0;padding:0}
+.lines li{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:20px}
+.lines li:first-child{border-top:0}
+.lines .what{flex:1}
+.lines .n{font-weight:700;font-size:24px;white-space:nowrap}
+.tag{display:inline-block;border-radius:999px;padding:2px 12px;font-size:16px;font-weight:700;white-space:nowrap}
+.tag.ok{background:var(--greenbg);color:var(--green)}.tag.no{background:var(--redbg);color:var(--red)}.tag.gr{background:var(--greybg);color:var(--grey)}
+.mini{min-height:52px;border-radius:12px;border:2px solid var(--orange);background:#fff;color:var(--orange);font-weight:700;font-size:18px;padding:0 14px}
+.mini.del{border-color:var(--red);color:var(--red)}
+.row2{display:flex;gap:12px;margin-top:14px}.row2>*{flex:1;margin-top:0}
+label.f{display:block;font-weight:700;font-size:22px;margin:18px 0 8px}
+input.inp{width:100%;min-height:64px;border:3px solid var(--line);border-radius:14px;padding:0 16px;font-size:24px;background:#fff}
+input.inp:focus{border-color:var(--blue);outline:none}
+.empty{color:var(--muted);text-align:center;padding:24px 8px;font-size:21px}
+
+/* Tabla de stock */
+.seg{display:flex;gap:8px;margin:14px 0}
+.seg button{flex:1;min-height:60px;border-radius:14px;border:3px solid var(--line);background:#fff;font-size:20px;font-weight:700}
+.seg button[aria-pressed=true]{border-color:var(--blue);background:var(--blue);color:#fff}
+table.st{width:100%;border-collapse:collapse;background:var(--card);border-radius:16px;overflow:hidden;border:2px solid var(--line)}
+table.st th,table.st td{padding:12px 10px;text-align:center;border-top:1px solid var(--line)}
+table.st th{background:var(--greybg);font-size:18px}
+table.st td:first-child{font-weight:700;font-size:24px}
+table.st td.hay{font-size:28px;font-weight:700}
+table.st tr.cero td.hay{color:var(--red)}
+table.st tr.bajo td.hay{color:var(--orange)}
+table.st .falta{color:var(--red);font-weight:700}
+.legend{font-size:17px;color:var(--muted);margin-top:10px}
+
+/* Mensaje de listo y ventana de confirmar */
+.toast{position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));max-width:736px;margin:0 auto;background:#0f3d1d;color:#fff;border-radius:18px;padding:16px 18px;display:flex;align-items:center;gap:14px;font-size:19px;box-shadow:0 8px 24px rgba(0,0,0,.3);z-index:20}
+.toast .msg{flex:1}
+.toast button{min-height:56px;border-radius:12px;border:2px solid #fff;background:transparent;color:#fff;font-weight:700;font-size:19px;padding:0 14px}
+.veil{position:fixed;inset:0;background:rgba(10,14,25,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:30}
+.dlg{background:#fff;border-radius:20px;padding:22px;max-width:520px;width:100%}
+.dlg p{font-size:23px;margin:0 0 6px}
+.hist .day{font-weight:700;margin:20px 0 6px;font-size:20px;color:var(--muted)}
+.hist .it{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 14px;margin:8px 0;display:flex;gap:12px;align-items:center}
+.hist .it.off{opacity:.55}.hist .it.off .txt{text-decoration:line-through}
+.hist .txt{flex:1;font-size:19px}
+.hist .txt b{display:block;font-size:20px}
+small.note{display:block;color:var(--muted);font-size:17px;margin-top:6px}
+a{color:var(--blue2)}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="vendor/react.production.min.js"></script>
+<script src="vendor/react-dom.production.min.js"></script>
+<script src="vendor/htm.umd.js"></script>
+<script>
+'use strict';
+const {useState,useEffect,useRef,useMemo}=React;
+const html=htm.bind(React.createElement);
+
+/* ---------- Catálogo de Retacitos ---------- */
+const TALLAS=['4','6','8','10','12','14','16','S','M','L','XL'];
+const T_MEDIAS=['6','9','12'];
+const UNICA=['Única'];
+const PRODUCTOS=[
+ {id:'buzo',n:'Buzo completo',ic:'🏃',g:'Buzo',vars:['Polynam','Piel de durazno'],tallas:TALLAS},
+ {id:'pantalon',n:'Pantalón escolar',ic:'👖',g:'Uniforme',tallas:TALLAS},
+ {id:'casaca',n:'Casaca de uniforme',ic:'🧥',g:'Uniforme',tallas:TALLAS},
+ {id:'camisa',n:'Camisa',ic:'👔',g:'Uniforme',tallas:TALLAS},
+ {id:'blusa',n:'Blusa',ic:'👚',g:'Uniforme',tallas:TALLAS},
+ {id:'falda',n:'Falda de uniforme',ic:'👗',g:'Uniforme',tallas:TALLAS},
+ {id:'faldashort',n:'Falda short',ic:'👗',g:'Uniforme',tallas:TALLAS},
+ {id:'polo',n:'Polo',ic:'👕',g:'Deporte',vars:['Cuello redondo','Cuello camisero'],tallas:TALLAS},
+ {id:'short',n:'Short',ic:'🩳',g:'Deporte',tallas:TALLAS},
+ {id:'corbatam',n:'Corbata de mujer',ic:'🎀',g:'Accesorios',tallas:UNICA},
+ {id:'corbatav',n:'Corbata de varón',ic:'👔',g:'Accesorios',tallas:UNICA},
+ {id:'corbatin',n:'Corbatín',ic:'🎀',g:'Accesorios',tallas:UNICA},
+ {id:'mediasnina',n:'Medias de niña',ic:'🧦',g:'Medias',tallas:T_MEDIAS},
+ {id:'mediasnino',n:'Medias de niño',ic:'🧦',g:'Medias',tallas:T_MEDIAS},
+ {id:'mediasdep',n:'Medias de deporte blancas',ic:'🧦',g:'Medias',tallas:T_MEDIAS},
+];
+const GRUPOS=['Buzo','Uniforme','Deporte','Accesorios','Medias'];
+const PROD=Object.fromEntries(PRODUCTOS.map(p=>[p.id,p]));
+const BAJO=3; // con 1 a 3 prendas se marca "quedan pocas"
+
+const keyOf=it=>it.p+'|'+(it.v||'')+'|'+it.s;
+const fromKey=k=>{const [p,v,s]=k.split('|');return {p,v:v||'',s}};
+function nombre(it,conTalla=true){const p=PROD[it.p];let t=p?p.n:it.p;if(it.v)t+=' '+it.v.toLowerCase();
+ if(conTalla&&it.s&&it.s!=='Única')t+=' talla '+it.s;return t}
+const plural=(n,a,b)=>n===1?a:b;
+const prendas=n=>n+' '+plural(n,'prenda','prendas');
+
+/* ---------- Movimientos: el inventario sale de sumarlos ---------- */
+const LS='retacitos.movimientos.v1', LS_GH='retacitos.github.v1', LS_DEV='retacitos.equipo.v1';
+const uid=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
+const equipo=(()=>{let d=localStorage.getItem(LS_DEV);if(!d){d=/Mobi|Android|iPhone/.test(navigator.userAgent)?'celular':'computadora';localStorage.setItem(LS_DEV,d)}return d})();
+const leer=()=>{try{const a=JSON.parse(localStorage.getItem(LS)||'[]');return Array.isArray(a)?a:[]}catch(e){return []}};
+const escribir=a=>localStorage.setItem(LS,JSON.stringify(a));
+
+function calcular(movs){
+ const anulados=new Set(movs.filter(m=>m.tipo==='anula').map(m=>m.ref));
+ const hay={},entregado={},pedidos=[];
+ const add=(o,k,n)=>{o[k]=(o[k]||0)+n};
+ const orden=movs.slice().sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0);
+ for(const m of orden){if(anulados.has(m.id)||m.tipo==='anula')continue;
+  if(m.tipo==='entrada'||m.tipo==='correccion')m.items.forEach(i=>add(hay,keyOf(i),i.c));
+  else if(m.tipo==='venta')m.items.forEach(i=>add(hay,keyOf(i),-i.c));
+  else if(m.tipo==='entrega'){m.items.forEach(i=>add(hay,keyOf(i),-i.c));const e=entregado[m.pedido]||(entregado[m.pedido]={});m.items.forEach(i=>add(e,keyOf(i),i.c))}
+  else if(m.tipo==='pedido')pedidos.push(m)}
+ const apartado={};
+ const peds=pedidos.map(p=>{const e=entregado[p.id]||{};
+  const lineas=p.items.map(i=>{const k=keyOf(i),ya=Math.min(i.c,e[k]||0);return Object.assign({},i,{k,ya,pend:i.c-ya})});
+  const pend=lineas.reduce((s,l)=>s+l.pend,0);if(pend>0)lineas.forEach(l=>{if(l.pend)add(apartado,l.k,l.pend)});
+  return Object.assign({},p,{lineas,pend})});
+ return {hay,apartado,pedidos:peds,anulados};
+}
+const n0=(o,k)=>o[k]||0;
+
+/* ---------- Copia en GitHub: inventario.json en un repositorio privado ---------- */
+const ghCfg=()=>{try{return JSON.parse(localStorage.getItem(LS_GH)||'null')}catch(e){return null}};
+const ghSet=c=>{c?localStorage.setItem(LS_GH,JSON.stringify(c)):localStorage.removeItem(LS_GH)};
+const b64e=str=>{const b=new TextEncoder().encode(str);let o='';for(let i=0;i<b.length;i+=0x8000)o+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(o)};
+const b64d=t=>new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+const ARCHIVO='inventario.json';
+const ghReq=(cfg,opt)=>fetch('https://api.github.com/repos/'+cfg.repo+'/contents/'+ARCHIVO,Object.assign({cache:'no-store'},opt||{},{headers:{Authorization:'Bearer '+cfg.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}}));
+const hora=d=>new Date(d||Date.now()).toLocaleTimeString('es-PE',{hour:'numeric',minute:'2-digit'});
+
+function useInventario(){
+ const [movs,setMovs]=useState(leer);
+ const [sync,setSync]=useState({txt:ghCfg()?'Conectando con la copia…':'',bad:false});
+ const busy=useRef(false),again=useRef(false),timer=useRef(null);
+ async function runSync(){const cfg=ghCfg();if(!cfg)return false;
+  if(busy.current){again.current=true;return false}busy.current=true;
+  try{for(let intento=0;intento<3;intento++){
+    const r=await ghReq(cfg);let remotos=[],sha=null;
+    if(r.status===200){const j=await r.json();sha=j.sha;remotos=(JSON.parse(b64d(j.content)).movimientos||[]).filter(m=>m&&m.id)}
+    else if(r.status===401||r.status===403)throw new Error('clave');else if(r.status!==404)throw new Error('red');
+    const locales=leer();const ids=new Set(remotos.map(m=>m.id));const todos=remotos.slice();
+    for(const m of locales)if(!ids.has(m.id)){todos.push(m);ids.add(m.id)}
+    todos.sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0);
+    escribir(todos);setMovs(todos);
+    if(todos.length!==remotos.length){
+     const body={message:'Inventario: '+todos.length+' movimientos (desde '+equipo+')',content:b64e(JSON.stringify({app:'retacitos',version:1,movimientos:todos},null,1))};if(sha)body.sha=sha;
+     const p=await ghReq(cfg,{method:'PUT',body:JSON.stringify(body)});
+     if(p.status===409||p.status===422)continue;if(p.status===401||p.status===403)throw new Error('clave');if(!p.ok)throw new Error('red')}
+    setSync({txt:'Copia guardada a las '+hora(),bad:false});return true}
+   throw new Error('red')}
+  catch(e){setSync(e.message==='clave'?{txt:'La copia no se pudo guardar: revisar la clave en «Más».',bad:true}:{txt:'Sin internet: lo anotado queda en este equipo y se copia al volver la señal.',bad:false});return false}
+  finally{busy.current=false;if(again.current){again.current=false;setTimeout(runSync,500)}}}
+ const pronto=()=>{if(!ghCfg())return;clearTimeout(timer.current);timer.current=setTimeout(runSync,1500)};
+ useEffect(()=>{
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+  runSync();
+  const vis=()=>{if(document.visibilityState==='visible')runSync()};
+  document.addEventListener('visibilitychange',vis);window.addEventListener('online',runSync);
+  const iv=setInterval(()=>{if(document.visibilityState==='visible')runSync()},60000);
+  const st=e=>{if(e.key===LS)setMovs(leer())};window.addEventListener('storage',st);
+  return ()=>{document.removeEventListener('visibilitychange',vis);window.removeEventListener('online',runSync);clearInterval(iv);window.removeEventListener('storage',st)}},[]);
+ function agregar(m){const mov=Object.assign({id:uid(),t:new Date().toISOString(),eq:equipo},m);const a=leer().concat([mov]);escribir(a);setMovs(a);pronto();return mov}
+ function importar(lista){const a=leer();const ids=new Set(a.map(m=>m.id));let n=0;for(const m of lista)if(m&&m.id&&m.tipo&&!ids.has(m.id)){a.push(m);ids.add(m.id);n++}
+  a.sort((x,y)=>x.t<y.t?-1:1);escribir(a);setMovs(a);pronto();return n}
+ const datos=useMemo(()=>calcular(movs),[movs]);
+ return {movs,datos,agregar,importar,sync,runSync};
+}
+
+/* ---------- Piezas comunes ---------- */
+function Top({titulo,sub,onBack,onDone,doneTxt}){
+ return html`<header class="top"><div class="in">
+  ${onBack&&html`<button class="back" onClick=${onBack} aria-label="Volver">← Volver</button>`}
+  <h1>${titulo}${sub&&html`<small>${sub}</small>`}</h1>
+  ${onDone&&html`<button class="done" onClick=${onDone}>${doneTxt||'Listo'}</button>`}
+ </div></header>`}
+
+function Confirmar({texto,detalle,si,no,onSi,onNo,peligro}){
+ return html`<div class="veil" role="dialog" aria-modal="true"><div class="dlg">
+  <p><b>${texto}</b></p>${detalle&&html`<p style=${{fontSize:'20px',color:'var(--muted)'}}>${detalle}</p>`}
+  <button class=${'save'+(peligro?'':' green')} style=${peligro?{background:'var(--red)'}:null} onClick=${onSi}>${si||'Sí'}</button>
+  <button class="ghost" onClick=${onNo}>${no||'No, volver'}</button>
+ </div></div>`}
+
+/* Elegir prenda → variante → talla → cantidad. Se usa para entradas, ventas, pedidos y conteos. */
+function Elegir({modo,inv,onListo,onSalir,onTerminar,titulo,inicio}){
+ const [hechos,setHechos]=useState(0);
+ // modo: entrada | venta | pedido | conteo
+ const [p,setP]=useState(inicio&&inicio.p||null);
+ const [v,setV]=useState(inicio&&inicio.v||null);
+ const [s,setS]=useState(null);
+ const [c,setC]=useState(1);
+ const prod=p&&PROD[p];
+ const paso=!p?'prenda':(prod.vars&&v===null)?'variante':!s?'talla':'cantidad';
+ const hay=k=>n0(inv.datos.hay,k),libres=k=>hay(k)-n0(inv.datos.apartado,k);
+ useEffect(()=>{if(prod&&prod.tallas.length===1&&!s)elegirTalla(prod.tallas[0])},[p,v]);
+ function elegirTalla(t){setS(t);const k=keyOf({p,v:v||'',s:t});setC(modo==='conteo'?Math.max(0,hay(k)):1)}
+ function atras(){if(paso==='cantidad'){if(prod.tallas.length===1){setS(null);if(prod.vars)setV(null);else setP(null)}else setS(null)}
+  else if(paso==='talla'){if(prod.vars)setV(null);else setP(null)}
+  else if(paso==='variante')setP(null);else onSalir()}
+ const it={p,v:v||'',s};
+ const k=s&&keyOf(it);
+ const verbo={entrada:'Guardar entrada',venta:'Guardar venta',pedido:'Agregar al pedido',conteo:'Guardar conteo'}[modo];
+ const color={entrada:'green',venta:'orange',pedido:'purple',conteo:''}[modo];
+ const pregunta={entrada:'¿Cuántas llegaron?',venta:'¿Cuántas se llevan?',pedido:'¿Cuántas pide?',conteo:'¿Cuántas contó en el estante?'}[modo];
+ return html`<div>
+  <${Top} titulo=${titulo} onBack=${atras}/>
+  <div class="app">
+   ${p&&html`<div class="path">${PROD[p].ic} <b>${PROD[p].n}</b>${v?' · '+v:''}${s&&s!=='Única'?' · Talla '+s:''}</div>`}
+   ${paso==='prenda'&&html`<div>
+     <div class="ask">¿Qué prenda?</div>
+     ${GRUPOS.map(g=>html`<div key=${g}><div class="grp">${g}</div><div class="grid">
+       ${PRODUCTOS.filter(x=>x.g===g).map(x=>html`<button key=${x.id} class="opt" onClick=${()=>{setP(x.id);setV(x.vars?null:'');setS(null)}}><span class="ic">${x.ic}</span>${x.n}</button>`)}
+     </div></div>`)}
+   </div>`}
+   ${paso==='variante'&&html`<div>
+     <div class="ask">${p==='buzo'?'¿Qué calidad?':'¿Qué cuello?'}</div>
+     <div class="grid" style=${{gridTemplateColumns:'1fr'}}>${prod.vars.map(x=>html`<button key=${x} class="opt" style=${{minHeight:'96px',fontSize:'26px'}} onClick=${()=>setV(x)}>${x}</button>`)}</div>
+   </div>`}
+   ${paso==='talla'&&html`<div>
+     <div class="ask">¿Qué talla?</div>
+     <div class="grid t">${prod.tallas.map(t=>{const h=hay(keyOf({p,v:v||'',s:t}));
+       return html`<button key=${t} class=${'opt size'+(h<=0?' zero':'')} onClick=${()=>elegirTalla(t)}>${t}<small>${h<=0?'no hay':'hay '+h}</small></button>`})}</div>
+   </div>`}
+   ${hechos>0&&onTerminar&&(paso==='talla'||paso==='prenda')&&html`<button class="done" style=${{width:'100%',minHeight:'72px',marginTop:'20px',fontSize:'24px'}} onClick=${onTerminar}>✔ Terminé, volver al inicio</button>`}
+   ${paso==='cantidad'&&html`<div>
+     <div class="ask">${pregunta}</div>
+     <div class="qty"><button aria-label="Uno menos" onClick=${()=>setC(x=>Math.max(modo==='conteo'?0:1,x-1))}>−</button><output aria-live="polite">${c}</output><button aria-label="Uno más" onClick=${()=>setC(x=>x+1)}>+</button></div>
+     <div class="quick">${(modo==='conteo'?[0,5,10,20]:[1,5,10,12,24]).map(n=>html`<button key=${n} onClick=${()=>setC(n)}>${n}</button>`)}
+      ${modo!=='conteo'&&html`<button onClick=${()=>setC(x=>x+10)}>+10</button>`}</div>
+     ${modo==='venta'&&html`<div class=${'hint'+(c>libres(k)?' warn':'')}>${c>libres(k)?(libres(k)<=0?'No hay libres en el estante':'Solo hay '+libres(k)+' libres'):'En el estante hay '+hay(k)}</div>`}
+     ${modo==='entrada'&&html`<div class="hint">Ahora hay ${hay(k)}; quedarán ${hay(k)+c}</div>`}
+     ${modo==='conteo'&&html`<div class="hint">La app tenía ${hay(k)}${c!==hay(k)?'; se corregirá a '+c:''}</div>`}
+     <button class=${'save '+color} onClick=${()=>{onListo(Object.assign({},it,{c}));setHechos(h=>h+1);setS(prod.tallas.length===1?s:null);setC(1);if(prod.tallas.length===1){setP(null);setS(null)}}}>${verbo}</button>
+   </div>`}
+  </div></div>`}
+
+/* ---------- Pantallas ---------- */
+function Inicio({ir,inv}){
+ const pend=inv.datos.pedidos.filter(p=>p.pend>0).length;
+ return html`<div>
+  <header class="top"><div class="in"><h1>Retacitos<small>Inventario de uniformes</small></h1></div></header>
+  <div class="app">
+   <div class="home">
+    <button class="big b-in" onClick=${()=>ir('entrada')}><span class="ic">📦</span><span>Llegó mercadería<small>Sumar prendas al estante</small></span></button>
+    <button class="big b-ped" onClick=${()=>ir('pedido')}><span class="ic">📝</span><span>Nuevo pedido<small>Un cliente encarga prendas</small></span></button>
+    <button class="big b-out" onClick=${()=>ir('entregar')}><span class="ic">🛍️</span><span>Entregar o vender<small>${pend?pend+' '+plural(pend,'pedido','pedidos')+' por entregar':'Sale ropa del estante'}</small></span></button>
+    <button class="big b-stock" onClick=${()=>ir('stock')}><span class="ic">📋</span><span>Ver stock<small>Cuánto hay de cada talla</small></span></button>
+   </div>
+   <button class="more" onClick=${()=>ir('mas')}>Más opciones…</button>
+   ${inv.sync.txt&&html`<div class=${'sync'+(inv.sync.bad?' bad':'')}>${inv.sync.txt}</div>`}
+  </div></div>`}
+
+function Entrada({inv,avisar,ir}){
+ return html`<${Elegir} modo="entrada" titulo="Llegó mercadería" inv=${inv} onSalir=${()=>ir('inicio')} onTerminar=${()=>ir('inicio')}
+  onListo=${it=>{const h=n0(inv.datos.hay,keyOf(it));const m=inv.agregar({tipo:'entrada',items:[it]});avisar('Listo: entraron '+it.c+' '+nombre(it)+'. Ahora hay '+(h+it.c)+'.',m.id)}}/>`}
+
+function Venta({inv,avisar,ir}){
+ return html`<${Elegir} modo="venta" titulo="Venta sin pedido" inv=${inv} onSalir=${()=>ir('entregar')} onTerminar=${()=>ir('inicio')}
+  onListo=${it=>{const h=n0(inv.datos.hay,keyOf(it));const m=inv.agregar({tipo:'venta',items:[it]});avisar('Listo: salieron '+it.c+' '+nombre(it)+'. Quedan '+(h-it.c)+'.',m.id)}}/>`}
+
+function Conteo({inv,avisar,ir}){
+ return html`<${Elegir} modo="conteo" titulo="Corregir un conteo" inv=${inv} onSalir=${()=>ir('mas')} onTerminar=${()=>ir('inicio')}
+  onListo=${it=>{const h=n0(inv.datos.hay,keyOf(it));const d=it.c-h;if(!d){avisar('El conteo coincide: hay '+h+' '+nombre(it)+'.');return}
+   const m=inv.agregar({tipo:'correccion',items:[Object.assign({},it,{c:d})],conteo:it.c,antes:h});avisar('Corregido: '+nombre(it)+' ahora tiene '+it.c+'.',m.id)}}/>`}
+
+function juntar(items){const m=new Map();for(const i of items){const k=keyOf(i);const x=m.get(k);if(x)x.c+=i.c;else m.set(k,Object.assign({},i))}return [...m.values()]}
+
+function Pedido({inv,avisar,ir}){
+ const [items,setItems]=useState([]);const [cliente,setCliente]=useState('');const [nota,setNota]=useState('');
+ const [eligiendo,setEligiendo]=useState(true);const [salir,setSalir]=useState(false);
+ if(eligiendo)return html`<${Elegir} modo="pedido" titulo="Nuevo pedido" inv=${inv}
+   onSalir=${()=>items.length?setEligiendo(false):ir('inicio')}
+   onListo=${it=>{setItems(a=>juntar(a.concat([it])));setEligiendo(false)}}/>`;
+ const total=items.reduce((s,i)=>s+i.c,0);
+ function guardar(){const m=inv.agregar({tipo:'pedido',cliente:cliente.trim(),nota:nota.trim(),items});avisar('Pedido guardado para '+cliente.trim()+': '+prendas(total)+'.',m.id);ir('inicio')}
+ return html`<div>
+  <${Top} titulo="Nuevo pedido" sub=${prendas(total)} onBack=${()=>setSalir(true)}/>
+  <div class="app">
+   <div class="card"><h3>Prendas del pedido</h3>
+    <ul class="lines">${items.map((i,ix)=>html`<li key=${keyOf(i)}><span class="what">${PROD[i.p].ic} ${nombre(i)}</span><span class="n">× ${i.c}</span>
+      <button class="mini del" onClick=${()=>setItems(a=>a.filter((_,j)=>j!==ix))}>Quitar</button></li>`)}</ul>
+    <button class="ghost" onClick=${()=>setEligiendo(true)}>+ Agregar otra prenda</button>
+   </div>
+   <label class="f" for="cli">¿Para quién es?</label>
+   <input id="cli" class="inp" value=${cliente} onInput=${e=>setCliente(e.target.value)} placeholder="Nombre del cliente" autoComplete="off"/>
+   <label class="f" for="nota">Teléfono o nota (si quiere)</label>
+   <input id="nota" class="inp" value=${nota} onInput=${e=>setNota(e.target.value)} placeholder="Opcional" autoComplete="off"/>
+   <button class="save purple" disabled=${!cliente.trim()||!items.length} onClick=${guardar}>Guardar pedido</button>
+   ${!cliente.trim()&&html`<div class="hint">Escriba el nombre para poder guardar</div>`}
+  </div>
+  ${salir&&html`<${Confirmar} texto="¿Salir sin guardar el pedido?" detalle="Se perderán las prendas anotadas." si="Sí, salir" no="No, seguir anotando" peligro onSi=${()=>ir('inicio')} onNo=${()=>setSalir(false)}/>`}
+ </div>`}
+
+function fecha(t){return new Date(t).toLocaleDateString('es-PE',{weekday:'long',day:'numeric',month:'long'})}
+
+function Entregar({inv,avisar,ir}){
+ const [abrir,setAbrir]=useState(null);const [conf,setConf]=useState(null);
+ const pend=inv.datos.pedidos.filter(p=>p.pend>0).sort((a,b)=>a.t<b.t?-1:1);
+ const hay=k=>Math.max(0,n0(inv.datos.hay,k));
+ function entregar(p,lineas){const items=[];for(const l of lineas){const n=Math.min(l.pend,hay(l.k));if(n>0)items.push({p:l.p,v:l.v,s:l.s,c:n})}
+  if(!items.length){avisar('No hay en el estante ninguna de esas prendas todavía.');return}
+  const tot=items.reduce((s,i)=>s+i.c,0),falta=lineas.reduce((s,l)=>s+l.pend,0)-tot;
+  const m=inv.agregar({tipo:'entrega',pedido:p.id,items});
+  avisar('Entregado a '+p.cliente+': '+prendas(tot)+'.'+(falta?' Faltan '+prendas(falta)+'.':' Pedido completo.'),m.id)}
+ const sel=abrir&&pend.find(p=>p.id===abrir);
+ if(abrir&&!sel){setTimeout(()=>setAbrir(null));}
+ if(sel)return html`<div>
+  <${Top} titulo=${sel.cliente} sub=${'Pedido del '+fecha(sel.t)} onBack=${()=>setAbrir(null)}/>
+  <div class="app">
+   ${sel.nota&&html`<div class="path">📞 ${sel.nota}</div>`}
+   <div class="card"><h3>Por entregar</h3><ul class="lines">
+    ${sel.lineas.filter(l=>l.pend>0).map(l=>{const h=hay(l.k),n=Math.min(l.pend,h);
+     return html`<li key=${l.k}><span class="what">${PROD[l.p].ic} ${nombre(l)}<br/>${h>=l.pend?html`<span class="tag ok">hay en estante</span>`:h>0?html`<span class="tag no">solo hay ${h}</span>`:html`<span class="tag no">no hay</span>`}</span>
+      <span class="n">× ${l.pend}</span>${n>0&&html`<button class="mini" onClick=${()=>entregar(sel,[l])}>Entregar ${n}</button>`}</li>`})}
+   </ul></div>
+   ${sel.lineas.some(l=>l.ya>0)&&html`<div class="card"><h3>Ya entregado</h3><ul class="lines">${sel.lineas.filter(l=>l.ya>0).map(l=>html`<li key=${l.k}><span class="what">${nombre(l)}</span><span class="n">× ${l.ya}</span></li>`)}</ul></div>`}
+   <button class="save orange" onClick=${()=>entregar(sel,sel.lineas.filter(l=>l.pend>0))}>Entregar todo lo que hay</button>
+   <button class="ghost" style=${{borderColor:'var(--red)',color:'var(--red)'}} onClick=${()=>setConf(sel)}>Cancelar este pedido</button>
+  </div>
+  ${conf&&html`<${Confirmar} texto=${'¿Cancelar el pedido de '+conf.cliente+'?'} detalle="Las prendas que no se entregaron vuelven a quedar libres." si="Sí, cancelar pedido" peligro
+     onSi=${()=>{const m=inv.agregar({tipo:'anula',ref:conf.id});setConf(null);setAbrir(null);avisar('Pedido de '+conf.cliente+' cancelado.',m.id,true)}} onNo=${()=>setConf(null)}/>`}
+ </div>`;
+ return html`<div>
+  <${Top} titulo="Entregar o vender" onBack=${()=>ir('inicio')}/>
+  <div class="app">
+   <button class="big b-out" style=${{marginTop:'20px'}} onClick=${()=>ir('venta')}><span class="ic">🛍️</span><span>Venta sin pedido<small>Alguien compra lo que hay</small></span></button>
+   <div class="sec"><h2>Pedidos por entregar (${pend.length})</h2>
+    ${!pend.length&&html`<div class="empty">No hay pedidos pendientes.</div>`}
+    ${pend.map(p=>{const listo=p.lineas.every(l=>l.pend===0||hay(l.k)>=l.pend);
+     return html`<div class="card" key=${p.id}><h3>${p.cliente}</h3><div class="meta">${fecha(p.t)} · faltan entregar ${prendas(p.pend)}</div>
+      <ul class="lines">${p.lineas.filter(l=>l.pend>0).slice(0,4).map(l=>html`<li key=${l.k}><span class="what">${nombre(l)}</span><span class="n">× ${l.pend}</span></li>`)}
+       ${p.lineas.filter(l=>l.pend>0).length>4&&html`<li><span class="what">y ${p.lineas.filter(l=>l.pend>0).length-4} más…</span></li>`}</ul>
+      <div style=${{margin:'8px 0'}}>${listo?html`<span class="tag ok">Todo está en el estante</span>`:html`<span class="tag no">Falta confeccionar algo</span>`}</div>
+      <div class="row2"><button class="ghost" onClick=${()=>setAbrir(p.id)}>Ver pedido</button>
+       <button class="save orange" style=${{marginTop:0,minHeight:'64px',fontSize:'22px'}} onClick=${()=>entregar(p,p.lineas.filter(l=>l.pend>0))}>Entregar todo</button></div>
+     </div>`})}
+   </div>
+  </div></div>`}
+
+function Stock({inv,ir}){
+ const [p,setP]=useState(null);const [v,setV]=useState(null);const [faltas,setFaltas]=useState(false);
+ const {hay,apartado}=inv.datos;
+ const totalP=x=>Object.keys(hay).filter(k=>k.startsWith(x.id+'|')).reduce((s,k)=>s+Math.max(0,hay[k]),0);
+ if(faltas){const lista=Object.keys(apartado).map(k=>Object.assign(fromKey(k),{f:apartado[k]-n0(hay,k)})).filter(x=>x.f>0)
+   .sort((a,b)=>PRODUCTOS.indexOf(PROD[a.p])-PRODUCTOS.indexOf(PROD[b.p]));
+  return html`<div><${Top} titulo="Por confeccionar" sub="Lo que piden los pedidos y no hay" onBack=${()=>setFaltas(false)}/>
+   <div class="app">${!lista.length?html`<div class="empty">Nada: todo lo pedido está en el estante.</div>`:html`<div class="card"><ul class="lines">
+    ${lista.map(x=>html`<li key=${keyOf(x)}><span class="what">${PROD[x.p].ic} ${nombre(x)}</span><span class="n falta">${x.f}</span></li>`)}</ul></div>`}</div></div>`}
+ if(!p)return html`<div>
+  <${Top} titulo="Ver stock" onBack=${()=>ir('inicio')}/>
+  <div class="app">
+   <button class="ghost" style=${{borderColor:'var(--red)',color:'var(--red)'}} onClick=${()=>setFaltas(true)}>Ver lo que falta confeccionar</button>
+   ${GRUPOS.map(g=>html`<div key=${g}><div class="grp">${g}</div><div class="grid">
+    ${PRODUCTOS.filter(x=>x.g===g).map(x=>{const t=totalP(x);return html`<button key=${x.id} class=${'opt'+(t?'':' zero')} onClick=${()=>{setP(x.id);setV(x.vars?x.vars[0]:'')}}><span class="ic">${x.ic}</span>${x.n}<small>${t?'hay '+t:'no hay'}</small></button>`})}
+   </div></div>`)}
+  </div></div>`;
+ const prod=PROD[p];
+ return html`<div>
+  <${Top} titulo=${prod.ic+' '+prod.n} onBack=${()=>setP(null)}/>
+  <div class="app">
+   ${prod.vars&&html`<div class="seg">${prod.vars.map(x=>html`<button key=${x} aria-pressed=${v===x} onClick=${()=>setV(x)}>${x}</button>`)}</div>`}
+   <table class="st" style=${{marginTop:prod.vars?0:'16px'}}><thead><tr><th>Talla</th><th>Hay</th><th>Para pedidos</th><th>Libres</th></tr></thead><tbody>
+    ${prod.tallas.map(t=>{const k=keyOf({p,v,s:t}),h=n0(hay,k),a=n0(apartado,k),l=h-a;
+     return html`<tr key=${t} class=${h<=0?'cero':h<=BAJO?'bajo':''}><td>${t}</td><td class="hay">${h}</td><td>${a||'–'}</td><td class=${l<0?'falta':''}>${l<0?'faltan '+(-l):l}</td></tr>`})}
+   </tbody></table>
+   <div class="legend">«Hay» es lo que está en el estante. «Para pedidos» está apartado para clientes. En rojo, tallas sin prendas; en naranja, quedan ${BAJO} o menos.</div>
+  </div></div>`}
+
+function textoMov(m){
+ const its=(m.items||[]).map(i=>(m.tipo==='correccion'?'':i.c+' ')+nombre(i)).join(', ');
+ switch(m.tipo){
+  case 'entrada':return ['Entrada',its];
+  case 'venta':return ['Venta',its];
+  case 'pedido':return ['Pedido de '+m.cliente,its];
+  case 'entrega':return ['Entrega',its];
+  case 'correccion':return ['Conteo corregido',its+': de '+m.antes+' a '+m.conteo];
+  default:return [m.tipo,its]}}
+
+function Historial({inv,ir,avisar}){
+ const [conf,setConf]=useState(null);const [cuantos,setCuantos]=useState(60);
+ const {anulados,pedidos}=inv.datos;
+ const ped=Object.fromEntries(pedidos.map(p=>[p.id,p]));
+ const lista=inv.movs.filter(m=>m.tipo!=='anula').slice().reverse();
+ let dia='';
+ return html`<div>
+  <${Top} titulo="Historial" sub="Lo último arriba" onBack=${()=>ir('mas')}/>
+  <div class="app hist">
+   ${!lista.length&&html`<div class="empty">Todavía no hay movimientos.</div>`}
+   ${lista.slice(0,cuantos).map(m=>{const d=fecha(m.t);const cab=d!==dia?(dia=d,html`<div class="day">${d}</div>`):null;const [a,b]=textoMov(m);const off=anulados.has(m.id);
+    const extra=m.tipo==='entrega'&&ped[m.pedido]?' ('+ped[m.pedido].cliente+')':'';
+    return html`<${React.Fragment} key=${m.id}>${cab}<div class=${'it'+(off?' off':'')}><div class="txt"><b>${hora(m.t)} · ${a}${extra}</b>${b}${off?' — anulado':''}</div>
+     ${!off&&html`<button class="mini del" onClick=${()=>setConf(m)}>Anular</button>`}</div><//>`})}
+   ${lista.length>cuantos&&html`<button class="ghost" onClick=${()=>setCuantos(c=>c+60)}>Ver más</button>`}
+  </div>
+  ${conf&&html`<${Confirmar} texto=${'¿Anular «'+textoMov(conf)[0]+'»?'} detalle=${textoMov(conf)[1]+'. El stock vuelve a como estaba antes de este movimiento.'} si="Sí, anular" peligro
+    onSi=${()=>{const m=inv.agregar({tipo:'anula',ref:conf.id});setConf(null);avisar('Movimiento anulado.',m.id,true)}} onNo=${()=>setConf(null)}/>`}
+ </div>`}
+
+function descargar(nombreArchivo,texto,tipo){const b=new Blob([texto],{type:tipo});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=nombreArchivo;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
+function stockCSV(d){const filas=[['Grupo','Prenda','Variante','Talla','Hay','Para pedidos','Libres']];
+ for(const p of PRODUCTOS)for(const v of (p.vars||['']))for(const s of p.tallas){const k=keyOf({p:p.id,v,s}),h=n0(d.hay,k),a=n0(d.apartado,k);filas.push([p.g,p.n,v,s,h,a,h-a])}
+ return '﻿'+filas.map(r=>r.map(x=>{x=String(x);return /[;"\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x}).join(';')).join('\r\n')}
+const hoy=()=>new Date().toISOString().slice(0,10);
+
+function Mas({inv,ir,avisar}){
+ const fileRef=useRef(null);
+ return html`<div>
+  <${Top} titulo="Más opciones" onBack=${()=>ir('inicio')}/>
+  <div class="app">
+   <button class="ghost" onClick=${()=>ir('conteo')}>🔢 Corregir un conteo</button>
+   <button class="ghost" onClick=${()=>ir('historial')}>🕘 Historial y anular</button>
+   <button class="ghost" onClick=${()=>descargar('stock-retacitos-'+hoy()+'.csv',stockCSV(inv.datos),'text/csv;charset=utf-8')}>📊 Descargar stock para Excel</button>
+   <button class="ghost" onClick=${()=>ir('github')}>☁️ Copia de seguridad en GitHub</button>
+   <div class="sec"><h2>Copia en archivo</h2>
+    <button class="ghost" onClick=${()=>descargar('retacitos-copia-'+hoy()+'.json',JSON.stringify({app:'retacitos',version:1,movimientos:inv.movs},null,1),'application/json')}>Guardar copia en archivo</button>
+    <button class="ghost" onClick=${()=>fileRef.current.click()}>Cargar copia desde archivo</button>
+    <input ref=${fileRef} type="file" accept=".json,application/json" hidden onChange=${async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+      try{const j=JSON.parse(await f.text());const n=inv.importar(j.movimientos||[]);avisar(n?'Se agregaron '+n+' movimientos de la copia.':'La copia no tenía nada nuevo.')}catch(err){avisar('Ese archivo no es una copia de Retacitos.')}}}/>
+    <small class="note">Cargar una copia solo agrega lo que falta; no borra nada.</small>
+   </div>
+   <small class="note">Este equipo: ${equipo} · ${inv.movs.length} movimientos guardados.</small>
+  </div></div>`}
+
+function GitHub({inv,ir}){
+ const cur=ghCfg();const [repo,setRepo]=useState((cur&&cur.repo)||'yb-garage/retacitos-datos');const [token,setToken]=useState('');const [msg,setMsg]=useState('');const [busy,setBusy]=useState(false);
+ async function conectar(){if(!token.trim()&&!cur){setMsg('Pegue la clave de GitHub.');return}
+  ghSet({repo:repo.trim(),token:token.trim()||cur.token});setBusy(true);setMsg('Probando…');const ok=await inv.runSync();setBusy(false);
+  setMsg(ok?'Conectado. La copia se guarda sola después de cada cambio.':'No funcionó. Revise el repositorio y la clave.');setToken('')}
+ return html`<div>
+  <${Top} titulo="Copia en GitHub" onBack=${()=>ir('mas')}/>
+  <div class="app">
+   <p>Con esto, todo lo que se anota se copia en un repositorio privado de GitHub. Así no se pierde nada si se cambia el celular, y la laptop y el celular ven el mismo inventario.</p>
+   <p class="sync" style=${{textAlign:'left'}}>${cur?'Estado: '+(inv.sync.txt||'conectado'):'Estado: sin copia en GitHub'}</p>
+   <label class="f" for="repo">Repositorio</label>
+   <input id="repo" class="inp" value=${repo} onInput=${e=>setRepo(e.target.value)} autoComplete="off"/>
+   <label class="f" for="tok">Clave de GitHub (token)</label>
+   <input id="tok" class="inp" type="password" value=${token} onInput=${e=>setToken(e.target.value)} placeholder=${cur?'Ya guardada':'github_pat_…'} autoComplete="off"/>
+   <small class="note">Se guarda solo en este equipo. Se crea en <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a>: dueño «yb-garage», solo el repositorio retacitos-datos, permiso «Contents: Read and write».</small>
+   <button class="save" disabled=${busy} onClick=${conectar}>${cur?'Guardar y probar':'Conectar'}</button>
+   ${msg&&html`<div class="hint">${msg}</div>`}
+   ${cur&&html`<button class="ghost" style=${{borderColor:'var(--red)',color:'var(--red)'}} onClick=${()=>{ghSet(null);setMsg('Desconectado. Los datos siguen en este equipo.')}}>Desconectar este equipo</button>`}
+  </div></div>`}
+
+function App(){
+ const inv=useInventario();
+ const [pant,setPant]=useState('inicio');
+ const [toast,setToast]=useState(null);const tRef=useRef(null);
+ const ir=x=>{setPant(x);window.scrollTo(0,0)};
+ function avisar(msg,id,sinDeshacer){clearTimeout(tRef.current);setToast({msg,id:sinDeshacer?null:id});tRef.current=setTimeout(()=>setToast(null),id&&!sinDeshacer?9000:5000)}
+ function deshacer(){const id=toast.id;setToast(null);inv.agregar({tipo:'anula',ref:id});avisar('Deshecho. Quedó como antes.')}
+ const P={inv,ir,avisar};
+ const vista={inicio:Inicio,entrada:Entrada,venta:Venta,pedido:Pedido,entregar:Entregar,stock:Stock,mas:Mas,historial:Historial,conteo:Conteo,github:GitHub}[pant]||Inicio;
+ return html`<${React.Fragment}>
+  <${vista} key=${pant} ...${P}/>
+  ${toast&&html`<div class="toast" role="status"><span class="msg">✔ ${toast.msg}</span>${toast.id&&html`<button onClick=${deshacer}>Deshacer</button>`}</div>`}
+ <//>`}
+
+ReactDOM.render(html`<${App}/>`,document.getElementById('root'));
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
