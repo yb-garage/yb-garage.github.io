@@ -1,0 +1,3 @@
+{"name":"Mi vitrina anime","short_name":"Mi vitrina","start_url":"./","scope":"./","display":"standalone","background_color":"#123c46","theme_color":"#123c46","lang":"es",
+ "share_target":{"action":"./","method":"GET","params":{"title":"st_title","text":"st_text","url":"st_url"}},
+ "icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}
